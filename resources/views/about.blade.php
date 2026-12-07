@@ -41,37 +41,14 @@
       <div class="about-story-copy">
         <p class="eyebrow">Who we are</p>
         <h1 id="about-story-title">Royal Indian Exports</h1>
-        <p>Royal Indian Stones is part of the Royal Indian Exports Group. We are a certified manufacturer and exporter, and the stone is cut in our own factory.</p>
+        <p>In 2011 Royal Indian Stones moved from the Indian market into export. We supply granite, marble, sandstone, limestone, slate, quartzite, travertine, and basalt, and also chips, pebbles, and cobbles, all from India.</p>
         <blockquote class="about-pull">
-          <p>Each order is made to the sizes and finish the project needs, at a competitive price and on a short lead time.</p>
+          <p>The stone is selected for the job, finished to a high standard, and shipped on time.</p>
         </blockquote>
-        <p>Wholesalers, architects, builders, and landscapers use the stone for paving, cladding, flooring, and large sites. They stay because the quality, the price, and the service hold from one order to the next.</p>
+        <p>A team of more than 50 people handles selection, processing, and shipment. Buyers stay for the quality and the straight answers. We hold our suppliers to the same standard, including how the stone is sourced.</p>
         <p class="about-identity">Manufacturer · Exporter · Factory</p>
         <a class="text-link" href="{{ url('/directors-message') }}">Read a note from the company →</a>
       </div>
-    </div>
-  </section>
-
-  <section class="about-facts" aria-label="The company">
-    <div class="container">
-      <dl class="about-facts-list">
-        <div>
-          <dt>Group</dt>
-          <dd>Royal Indian Exports</dd>
-        </div>
-        <div>
-          <dt>Workshop</dt>
-          <dd>Rajpurohit Bhawan, Golf Course Road</dd>
-        </div>
-        <div>
-          <dt>Work</dt>
-          <dd>Manufacture, wholesale, and export</dd>
-        </div>
-        <div>
-          <dt>Supply</dt>
-          <dd>Quarries across India</dd>
-        </div>
-      </dl>
     </div>
   </section>
 

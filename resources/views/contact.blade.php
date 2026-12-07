@@ -5,7 +5,7 @@
   <section id="contact" class="contact">
     <div class="container contact-layout">
       <aside class="contact-details">
-        <h2>Talk to our team</h2>
+        <h2>Contact Us</h2>
         <p>Royal Indian Exports<br>Rajpurohit Bhawan, Plot-17<br>Golf Course Road, Air Force<br>Jodhpur-342011, Rajasthan, India</p>
         <p><strong>Call</strong><br><a href="tel:+918769873114" data-track="phone_click">+91 876 987 3114</a></p>
         <p><strong>Email</strong><br><a href="mailto:info@royalindianstones.com">info@royalindianstones.com</a><br><a href="mailto:royalindianstones@gmail.com">royalindianstones@gmail.com</a></p>

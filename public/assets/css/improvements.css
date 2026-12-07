@@ -453,13 +453,6 @@ p,.hero-copy>p:not(.eyebrow){font-size:var(--body);line-height:1.65}
 .ris-button-outline{background:transparent;color:var(--ris-accent)}
 .ris-button-outline:hover,.ris-button-outline:focus{background:var(--ris-accent);color:#fff}
 
-.about-facts{padding:0;background:#1c1916;color:#f6f1ea}
-.about-facts-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
-.about-facts-list>div{min-width:0;padding:32px 28px;border-left:1px solid #ffffff1a}
-.about-facts-list>div:first-child{padding-left:0;border-left:0}
-.about-facts-list dt{margin:0 0 8px;color:#e7c3b2;font-size:11px;font-weight:700;letter-spacing:.14em;line-height:1.3;text-transform:uppercase}
-.about-facts-list dd{margin:0;font-family:var(--ris-serif);font-size:clamp(1.2rem,1.6vw,1.55rem);font-weight:560;line-height:1.25;color:#fff}
-
 .about-story{background:#f7f4ef}
 .about-page .about-story-grid{gap:48px 72px;align-items:center}
 .about-page .about-story-grid picture{display:block}
@@ -535,9 +528,7 @@ a.about-principle:hover{color:var(--ris-ink);box-shadow:0 12px 28px #20252014;tr
 .about-feature{padding:0 0 56px}
 .about-hero-grid,.about-page .about-story-grid,.about-after-grid{grid-template-columns:minmax(0,1fr)}
 .about-hero-figure img,.about-page .about-story-grid img{aspect-ratio:16/10}
-.about-facts-list,.about-principle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.about-facts-list>div:nth-child(odd){padding-left:0;border-left:0}
-.about-facts-list>div:nth-child(n+3){border-top:1px solid #ffffff1a}
+.about-principle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .about-history-list{grid-template-columns:minmax(0,1fr);gap:0}
 .about-history-list li{padding:22px 0 22px 18px;border-left:2px solid var(--ris-accent)}
 .about-history-list li+li{border-top:1px solid var(--ris-line)}
@@ -558,10 +549,7 @@ a.about-principle:hover{color:var(--ris-ink);box-shadow:0 12px 28px #20252014;tr
 .about-close .ris-button{width:100%}
 }
 @media(max-width:639px){
-.about-facts-list,.about-principle-grid{grid-template-columns:minmax(0,1fr)}
-.about-facts-list>div{padding:22px 0;border-top:1px solid #ffffff1a;border-left:0}
-.about-facts-list>div:first-child{border-top:0}
-.about-facts-list>div:nth-child(n+3){border-top:1px solid #ffffff1a}
+.about-principle-grid{grid-template-columns:minmax(0,1fr)}
 .about-hero .button-row{flex-direction:column;align-items:stretch}
 .about-hero .ris-button{width:100%}
 .about-after-links a{font-size:1.2rem}
