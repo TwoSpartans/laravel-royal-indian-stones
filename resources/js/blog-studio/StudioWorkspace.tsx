@@ -22,7 +22,7 @@ import {
   updateProductSpotlight,
 } from './editorCommands';
 import { assignMissingBlockIds, BlockId } from './blockIds';
-import { ProductSpotlight, SplitSection, StudioCta, StudioGallery, StudioImage, WorkshopStory } from './extensions';
+import { ProductSpotlight, SplitSection, StudioCta, StudioGallery, StudioImage, StudioTable, WorkshopStory } from './extensions';
 import { useMediaQuery } from './hooks';
 import { blockIcon, Icon, type IconName } from './Icon';
 import { ArticleSettings, Inspector, type BlockAction, type InspectorTab, type MetaState, type SelectedBlock } from './Inspector';
@@ -122,6 +122,19 @@ function contentFor(type: string): JSONContent {
   }
   if (type === 'gallery') {
     return { type: 'gallery', attrs: { nodeVersion: 3, mode: 'carousel', heading: '', items: [] } };
+  }
+  if (type === 'table') {
+    return {
+      type: 'table',
+      attrs: {
+        nodeVersion: 1,
+        heading: '',
+        rows: [
+          { label: '', value: '' },
+          { label: '', value: '' },
+        ],
+      },
+    };
   }
   if (type === 'splitSection') {
     return {
@@ -597,6 +610,7 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
       WorkshopStory,
       StudioCta,
       StudioGallery,
+      StudioTable,
     ],
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,

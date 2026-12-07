@@ -125,6 +125,7 @@ class QualityChecker
                 'productSpotlight' => $this->productCheck($items, $index, $blockId, $attrs, $products),
                 'workshopStory' => $this->workshopCheck($items, $index, $blockId, $attrs, $media),
                 'cta' => $this->ctaCheck($items, $index, $blockId, $attrs),
+                'table' => $this->tableCheck($items, $index, $blockId, $attrs),
                 default => null,
             };
         }
@@ -277,6 +278,49 @@ class QualityChecker
     }
 
     /**
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<string, mixed>  $attrs
+     */
+    private function tableCheck(array &$items, int $index, string $blockId, array $attrs): void
+    {
+        $rows = is_array($attrs['rows'] ?? null) ? $attrs['rows'] : [];
+        $heading = trim((string) ($attrs['heading'] ?? ''));
+        $complete = 0;
+        $half = false;
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $label = trim((string) ($row['label'] ?? ''));
+            $value = trim((string) ($row['value'] ?? ''));
+            if ($label === '' && $value === '') {
+                continue;
+            }
+            if ($label === '' || $value === '') {
+                $half = true;
+
+                continue;
+            }
+            $complete++;
+        }
+        $state = 'ready';
+        $explanation = 'The table has a heading and a value for each key.';
+        if ($complete === 0) {
+            $state = 'blocked';
+            $explanation = $half
+                ? 'Each table row needs a key and a value.'
+                : 'Add at least one key and value to the table.';
+        } elseif ($half) {
+            $state = 'attention';
+            $explanation = 'Each table row needs a key and a value.';
+        } elseif ($heading === '') {
+            $state = 'attention';
+            $explanation = 'Add a heading for the table.';
+        }
+        $items[] = $this->item('table-'.$blockId, $state, 'Content', 'Table', $explanation, $blockId, $index);
+    }
+
+    /**
      * @param  array<string, mixed>  $document
      */
     public function hasVisibleContent(array $document): bool
@@ -285,7 +329,7 @@ class QualityChecker
             if (! is_array($node)) {
                 continue;
             }
-            if (in_array($node['type'] ?? '', ['image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery'], true)) {
+            if (in_array($node['type'] ?? '', ['image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery', 'table'], true)) {
                 return true;
             }
             foreach ((array) ($node['content'] ?? []) as $child) {

@@ -304,6 +304,39 @@ function GalleryPhoto({ item }: { item: GalleryItem }) {
   );
 }
 
+type TableRow = {
+  label?: string;
+  value?: string;
+};
+
+function TableView({ node, selected }: ReactNodeViewProps) {
+  const heading = String(node.attrs.heading ?? '').trim();
+  const rows = Array.isArray(node.attrs.rows) ? (node.attrs.rows as TableRow[]) : [];
+  const visible = rows.filter((row) => String(row.label ?? '').trim() !== '' || String(row.value ?? '').trim() !== '');
+
+  return (
+    <BlockChrome selected={selected} label="Table" frame={node.attrs.frame}>
+      <section className="rich-spec">
+        {heading !== '' ? <h2 className="rich-spec__title">{heading}</h2> : null}
+        {visible.length === 0 ? (
+          <p className="rich-spec__empty">Add a key and a value for each row in the Block settings.</p>
+        ) : (
+          <table>
+            <tbody>
+              {visible.map((row, index) => (
+                <tr key={`${String(row.label ?? '')}-${index}`}>
+                  <th scope="row">{String(row.label ?? '')}</th>
+                  <td>{String(row.value ?? '')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </BlockChrome>
+  );
+}
+
 function CtaView({ node, selected }: ReactNodeViewProps) {
   const title = String(node.attrs.title ?? '');
   const body = String(node.attrs.body ?? '');
@@ -464,6 +497,29 @@ export const StudioCta = Node.create({
   },
   addNodeView() {
     return ReactNodeViewRenderer(CtaView);
+  },
+});
+
+export const StudioTable = Node.create({
+  name: 'table',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      nodeVersion: { default: 1 },
+      heading: { default: '' },
+      rows: { default: [] },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-studio-table]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-studio-table': '' })];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(TableView);
   },
 });
 

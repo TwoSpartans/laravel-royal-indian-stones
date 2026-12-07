@@ -35,6 +35,7 @@ export function blockIcon(type: string): IconName {
     workshopStory: 'wrench',
     cta: 'arrow-right',
     gallery: 'images',
+    table: 'table',
   };
 
   return icons[type] ?? 'box';

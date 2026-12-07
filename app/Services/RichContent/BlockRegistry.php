@@ -83,6 +83,14 @@ class BlockRegistry
                 'icon' => 'fa-solid fa-images',
                 'nodeVersion' => 3,
             ],
+            [
+                'type' => 'table',
+                'name' => 'Table',
+                'description' => 'A heading, with a key on the left and a value on the right.',
+                'group' => 'Writing',
+                'icon' => 'fa-solid fa-table',
+                'nodeVersion' => 1,
+            ],
         ];
     }
 
@@ -91,7 +99,7 @@ class BlockRegistry
      */
     public function allowedNodeTypes(): array
     {
-        return ['doc', 'paragraph', 'heading', 'text', 'hardBreak', 'image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery'];
+        return ['doc', 'paragraph', 'heading', 'text', 'hardBreak', 'image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery', 'table'];
     }
 
     /**

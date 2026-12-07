@@ -62,6 +62,7 @@ const BLOCK_NAMES: Record<string, string> = {
   workshopStory: 'Workshop Story',
   cta: 'Call to Action',
   gallery: 'Gallery',
+  table: 'Table',
 };
 
 function Field({ label, hint, children, id }: { label: string; hint?: ReactNode; children: ReactNode; id?: string }) {
@@ -490,6 +491,7 @@ function BlockSettings(props: Props) {
       ) : null}
 
       {selected.type === 'gallery' ? <GallerySettings key={selected.index} {...props} /> : null}
+      {selected.type === 'table' ? <TableSettings key={selected.index} {...props} /> : null}
 
       <fieldset className="studio-field">
         <legend>Block</legend>
@@ -635,6 +637,85 @@ function PresetField({
         ))}
       </select>
     </Field>
+  );
+}
+
+function TableSettings({ selected, onUpdateBlock }: Props) {
+  const heading = String(selected?.attrs.heading ?? '');
+  const rows = Array.isArray(selected?.attrs.rows) ? (selected.attrs.rows as Array<Record<string, unknown>>) : [];
+  const write = (next: Array<Record<string, unknown>>) => onUpdateBlock({ rows: next });
+
+  if (!selected) {
+    return null;
+  }
+
+  const patch = (index: number, partial: Record<string, unknown>) => {
+    write(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...partial } : row)));
+  };
+  const move = (index: number, to: number) => {
+    if (to < 0 || to >= rows.length) {
+      return;
+    }
+    const next = [...rows];
+    const [picked] = next.splice(index, 1);
+    next.splice(to, 0, picked);
+    write(next);
+  };
+
+  return (
+    <>
+      <Field label="Heading" id="block-table-heading" hint={<Counter value={heading} max={120} />}>
+        <input
+          id="block-table-heading"
+          value={heading}
+          maxLength={120}
+          onChange={(event) => onUpdateBlock({ heading: event.target.value })}
+        />
+      </Field>
+      {rows.map((row, index) => (
+        <fieldset key={`table-row-${index}`} className="studio-field">
+          <legend>Row {index + 1}</legend>
+          <div className="studio-kv">
+            <Field label="Key" id={`table-key-${index}`}>
+              <input
+                id={`table-key-${index}`}
+                value={String(row.label ?? '')}
+                maxLength={80}
+                placeholder="Square tiles"
+                onChange={(event) => patch(index, { label: event.target.value })}
+              />
+            </Field>
+            <Field label="Value" id={`table-value-${index}`}>
+              <input
+                id={`table-value-${index}`}
+                value={String(row.value ?? '')}
+                maxLength={160}
+                placeholder="30 × 30 cm"
+                onChange={(event) => patch(index, { value: event.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="studio-row">
+            <button type="button" className="studio-btn" disabled={index === 0} onClick={() => move(index, index - 1)}>
+              <Icon name="arrow-up" size={16} /> Move up
+            </button>
+            <button type="button" className="studio-btn" disabled={index >= rows.length - 1} onClick={() => move(index, index + 1)}>
+              <Icon name="arrow-down" size={16} /> Move down
+            </button>
+            <button type="button" className="studio-btn is-danger" onClick={() => write(rows.filter((_row, rowIndex) => rowIndex !== index))}>
+              Remove row
+            </button>
+          </div>
+        </fieldset>
+      ))}
+      {rows.length >= 24 ? (
+        <p className="studio-hint">A table holds 24 rows.</p>
+      ) : (
+        <button type="button" className="studio-btn" onClick={() => write([...rows, { label: '', value: '' }])}>
+          <Icon name="plus" size={16} /> Add row
+        </button>
+      )}
+    </>
   );
 }
 

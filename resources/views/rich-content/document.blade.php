@@ -112,6 +112,42 @@
         @endif
       </section>
       @break
+    @case('table')
+      @php
+        $tableHeading = trim((string) ($attrs['heading'] ?? ''));
+        $tableRows = [];
+        foreach ($attrs['rows'] ?? [] as $tableRow) {
+            if (! is_array($tableRow)) {
+                continue;
+            }
+            $tableLabel = trim((string) ($tableRow['label'] ?? ''));
+            $tableValue = trim((string) ($tableRow['value'] ?? ''));
+            if ($tableLabel === '' && $tableValue === '') {
+                continue;
+            }
+            $tableRows[] = ['label' => $tableLabel, 'value' => $tableValue];
+        }
+      @endphp
+      @if($tableHeading !== '' || $tableRows !== [])
+        <section class="rich-spec {{ $frame }}" @if($tableHeading !== '') aria-labelledby="table-heading-{{ $loop->index }}" @endif>
+          @if($tableHeading !== '')
+            <h2 class="rich-spec__title" id="table-heading-{{ $loop->index }}">{{ $tableHeading }}</h2>
+          @endif
+          @if($tableRows !== [])
+            <table>
+              <tbody>
+                @foreach($tableRows as $tableRow)
+                  <tr>
+                    <th scope="row">{{ $tableRow['label'] }}</th>
+                    <td>{{ $tableRow['value'] }}</td>
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
+          @endif
+        </section>
+      @endif
+      @break
     @case('productSpotlight')
       @php $stone = $products->get((int) ($attrs['productId'] ?? 0)); @endphp
       @if($stone && $stone->is_published)

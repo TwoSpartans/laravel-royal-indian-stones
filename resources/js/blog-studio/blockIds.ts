@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { frameClasses } from './frameClasses';
 
-const BLOCK_TYPES = ['paragraph', 'heading', 'image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery'];
+const BLOCK_TYPES = ['paragraph', 'heading', 'image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery', 'table'];
 
 export function createBlockId(): string {
   return crypto.randomUUID();

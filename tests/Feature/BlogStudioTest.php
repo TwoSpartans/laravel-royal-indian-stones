@@ -29,6 +29,7 @@ class BlogStudioTest extends TestCase
             ->assertSee('What to look for')
             ->assertSee('Workshop Story')
             ->assertSee('Text and image')
+            ->assertSee('A heading, with a key on the left and a value on the right.')
             ->assertSee('Care Guide');
 
         $validator = app(DocumentValidator::class);
@@ -707,6 +708,106 @@ class BlogStudioTest extends TestCase
         $this->assertTrue($published->is_published);
         $this->assertSame('Fresh-cut block', $published->body_document['content'][0]['attrs']['items'][0]['alt']);
         $this->assertSame('Fresh-cut block', $published->body_document['content'][0]['attrs']['items'][0]['caption']);
+    }
+
+    public function test_a_table_keeps_its_heading_and_each_key_and_value(): void
+    {
+        $admin = User::factory()->create();
+        $post = $this->studioPost();
+
+        $saved = $this->actingAs($admin)->putJson('/admin/posts/'.$post->id.'/studio', [
+            'baseVersion' => 1,
+            'document' => $this->document([
+                ['type' => 'table', 'attrs' => [
+                    'heading' => 'Standard formats <script>alert(1)</script>',
+                    'rows' => [
+                        ['label' => 'Square tiles <b>cut</b>', 'value' => '30 × 30 cm'],
+                        ['label' => '', 'value' => ''],
+                        ['label' => 'Pavers', 'value' => 'Project-specific'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $saved->assertOk();
+        $attrs = $post->refresh()->body_document['content'][0]['attrs'];
+        $this->assertSame('Standard formats alert(1)', $attrs['heading']);
+        $this->assertCount(2, $attrs['rows']);
+        $this->assertSame('Square tiles cut', $attrs['rows'][0]['label']);
+        $this->assertSame('30 × 30 cm', $attrs['rows'][0]['value']);
+        $this->assertSame('Pavers', $attrs['rows'][1]['label']);
+        $this->assertSame('Project-specific', $attrs['rows'][1]['value']);
+    }
+
+    public function test_a_table_renders_keys_on_the_left_and_values_on_the_right(): void
+    {
+        Post::query()->create([
+            'slug' => 'format-table',
+            'title' => 'Format table',
+            'summary' => 'Standard sizes for Agra Red sandstone, with each format named beside its size.',
+            'body' => '',
+            'content_source' => 'studio',
+            'status' => 'published',
+            'is_published' => true,
+            'body_document' => $this->document([
+                ['type' => 'table', 'attrs' => [
+                    'heading' => 'Standard formats',
+                    'rows' => [
+                        ['label' => 'Square tiles', 'value' => '30 × 30 cm'],
+                        ['label' => 'Pavers', 'value' => 'Project-specific'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $this->get('/format-table')
+            ->assertOk()
+            ->assertSee('rich-spec__title', false)
+            ->assertSee('scope="row"', false)
+            ->assertSee('Standard formats')
+            ->assertSee('Square tiles')
+            ->assertSee('30 × 30 cm')
+            ->assertSee('Project-specific');
+    }
+
+    public function test_publish_returns_422_until_a_table_row_has_a_key_and_a_value(): void
+    {
+        $admin = User::factory()->create();
+        $post = $this->studioPost();
+        $post->title = 'Standard formats';
+        $post->summary = $this->readyExcerpt();
+        $post->body_document = $this->document([
+            ['type' => 'table', 'attrs' => [
+                'heading' => 'Standard formats',
+                'rows' => [
+                    ['label' => 'Square tiles', 'value' => ''],
+                ],
+            ]],
+        ]);
+        $post->save();
+
+        $missingValue = $this->actingAs($admin)->postJson('/admin/posts/'.$post->id.'/studio/publish');
+
+        $missingValue->assertStatus(422);
+        $missingValue->assertJsonFragment([
+            'explanation' => 'Each table row needs a key and a value.',
+        ]);
+        $this->assertFalse($post->refresh()->is_published);
+
+        $this->actingAs($admin)->putJson('/admin/posts/'.$post->id.'/studio', [
+            'baseVersion' => 1,
+            'document' => $this->document([
+                ['type' => 'table', 'attrs' => [
+                    'heading' => 'Standard formats',
+                    'rows' => [
+                        ['label' => 'Square tiles', 'value' => '30 × 30 cm'],
+                    ],
+                ]],
+            ]),
+        ])->assertOk();
+
+        $this->actingAs($admin)->postJson('/admin/posts/'.$post->id.'/studio/publish')->assertOk();
+        $this->assertTrue($post->refresh()->is_published);
     }
 
     private function readyExcerpt(): string

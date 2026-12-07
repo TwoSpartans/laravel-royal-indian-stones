@@ -1656,6 +1656,19 @@
     text-align: center;
 }
 
+.studio-kv {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 0.5rem;
+}
+
+.studio-prose .rich-spec__empty {
+    padding: 1.25rem 1rem;
+    border: 1px dashed var(--color-warmBorder);
+    border-radius: 0.75rem;
+    text-align: center;
+}
+
 .studio-gallery-photos {
     margin-top: 0.75rem;
 }

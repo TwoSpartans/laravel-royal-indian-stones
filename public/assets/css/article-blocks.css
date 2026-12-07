@@ -57,6 +57,12 @@
 .rich-stone.is-stacked{grid-template-columns:1fr}
 .rich-frame img{display:block;width:100%;max-width:100%}
 .rich-split img,.rich-stone img,.rich-gallery img,.rich-quarry img{width:100%;border-radius:12px}
+.rich-spec__title{margin:0 0 .85rem}
+.rich-spec table{width:100%;border-collapse:collapse}
+.rich-spec th,.rich-spec td{padding:.7rem 0;border-bottom:1px solid var(--color-warmBorder);vertical-align:baseline;font-weight:400}
+.rich-spec th{width:58%;padding-right:1.25rem;color:var(--color-textPrimary);font-weight:600;text-align:left}
+.rich-spec td{color:#65534C;text-align:right}
+.rich-spec__empty{margin:0;color:#8a7b72;font-size:.95rem}
 .rich-cta{padding:1.25rem;background:#f0f7f4;border-radius:16px}
 .rich-cta .ris-button{display:inline-flex;align-items:center;padding:.7rem 1.1rem;border-radius:6px;background:#1A4D3E;color:#fff;text-decoration:none}
 .rich-frame-show-desktop,.rich-frame-show-tablet{display:block}

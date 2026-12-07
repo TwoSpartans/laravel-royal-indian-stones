@@ -286,6 +286,12 @@ export function outlineFor(editor: Editor): OutlineItem[] {
     } else if (node.type.name === 'cta') {
       label = String(node.attrs.title || 'Call to Action');
       warning = String(node.attrs.buttonText ?? '').trim() === '' || String(node.attrs.buttonUrl ?? '').trim() === '';
+    } else if (node.type.name === 'table') {
+      const rows = Array.isArray(node.attrs.rows) ? (node.attrs.rows as Array<Record<string, unknown>>) : [];
+      const heading = String(node.attrs.heading ?? '').trim();
+      const complete = rows.filter((row) => String(row.label ?? '').trim() !== '' && String(row.value ?? '').trim() !== '').length;
+      label = heading || 'Table';
+      warning = complete === 0;
     } else if (node.type.name === 'gallery') {
       const slides = Array.isArray(node.attrs.items) ? (node.attrs.items as Array<Record<string, unknown>>) : [];
       label = slides.length > 0

@@ -95,6 +95,7 @@ class DocumentValidator
             'workshopStory' => $this->workshop($node, $errors),
             'cta' => $this->cta($node, $errors),
             'gallery' => $this->gallery($node, $errors),
+            'table' => $this->table($node, $errors),
             default => $this->reject($type, $errors),
         };
 
@@ -327,6 +328,41 @@ class DocumentValidator
                 'heading' => $this->plain((string) ($attrs['heading'] ?? ''), 120),
                 'mode' => $mode,
                 'items' => $items,
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @param  list<string>  $errors
+     * @return array<string, mixed>
+     */
+    private function table(array $node, array &$errors): array
+    {
+        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+        $this->forbid($attrs, ['html', 'style'], $errors, 'table');
+        $rows = [];
+        foreach (array_slice(is_array($attrs['rows'] ?? null) ? $attrs['rows'] : [], 0, 24) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $this->forbid($row, ['html', 'style'], $errors, 'table');
+            $label = $this->plain((string) ($row['label'] ?? ''), 80);
+            $value = $this->plain((string) ($row['value'] ?? ''), 160);
+            if ($label === '' && $value === '') {
+                continue;
+            }
+            $rows[] = [
+                'label' => $label,
+                'value' => $value,
+            ];
+        }
+
+        return [
+            'type' => 'table',
+            'attrs' => [
+                'heading' => $this->plain((string) ($attrs['heading'] ?? ''), 120),
+                'rows' => $rows,
             ],
         ];
     }

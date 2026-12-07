@@ -780,4 +780,7 @@ a.about-principle:hover{transform:none}
 .page-body .entry-content .rich-gallery__card picture{display:block;aspect-ratio:4/3;overflow:hidden;border-radius:12px}
 .page-body .entry-content .rich-gallery__card picture img{width:100%!important;height:100%!important;max-width:none;object-fit:cover;border-radius:0}
 .page-body .blog .entry-content .rich-gallery__title{margin:0}
+.page-body .entry-content .rich-spec table{display:table;width:100%;border-collapse:collapse}
+.page-body .entry-content .rich-spec th,.page-body .entry-content .rich-spec td{display:table-cell}
+.page-body .blog .entry-content .rich-spec__title{margin:0 0 .85rem}
 .page-body .entry-content .rich-gallery__card figcaption{margin:.45rem 0 0;color:#574741;font-size:.95rem;line-height:1.35}

@@ -68,6 +68,10 @@ export const iconMarkup = {
   <path d="M9 19.8V15m0 0H4.2M9 15l-6 6" />
   <path d="M15 4.2V9m0 0h4.8M15 9l6-6" />
   <path d="M9 4.2V9m0 0H4.2M9 9 3 3" />`,
+  'table': `<rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 9h18" />
+  <path d="M3 15h18" />
+  <path d="M12 3v18" />`,
   'sliders-horizontal': `<path d="M10 5H3" />
   <path d="M12 19H3" />
   <path d="M14 3v4" />
