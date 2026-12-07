@@ -41,13 +41,9 @@
       <div class="about-story-copy">
         <p class="eyebrow">Who we are</p>
         <h1 id="about-story-title">Royal Indian Exports</h1>
-        <p>In 2011 Royal Indian Stones moved from the Indian market into export. We supply granite, marble, sandstone, limestone, slate, quartzite, travertine, and basalt, and also chips, pebbles, and cobbles, all from India.</p>
-        <blockquote class="about-pull">
-          <p>The stone is selected for the job, finished to a high standard, and shipped on time.</p>
-        </blockquote>
-        <p>A team of more than 50 people handles selection, processing, and shipment. Buyers stay for the quality and the straight answers. We hold our suppliers to the same standard, including how the stone is sourced.</p>
+        <p>Royal Indian Stones began its journey in the domestic market before expanding into international exports in 2011. Today, we supply a wide range of Indian natural stones, including granite, marble, sandstone, limestone, slate, quartzite, travertine and basalt. Our collection also includes stone chips, pebbles and cobbles for construction, landscaping and decorative applications worldwide.</p>
+        <p>With a team of over 50 professionals, we work closely with our customers to understand their requirements and help them find the right stone for their projects. From sourcing and processing to quality checks and timely delivery, we take care at every step. We believe in building lasting relationships through honest communication, consistent quality, ethical sourcing and environmentally responsible practices.</p>
         <p class="about-identity">Manufacturer · Exporter · Factory</p>
-        <a class="text-link" href="{{ url('/directors-message') }}">Read a note from the company →</a>
       </div>
     </div>
   </section>
