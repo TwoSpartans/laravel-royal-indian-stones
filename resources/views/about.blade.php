@@ -36,7 +36,7 @@
     <div class="container about-story-grid">
       <figure>
         <x-picture src="assets/img/about.jpg" alt="Sample slabs of Indian granite, marble, and sandstone on a showroom wall" width="1025" height="768" sizes="(max-width: 991px) calc(100vw - 32px), min(720px, 50vw)" fetchpriority="high" />
-        <figcaption>Sample stones, shown before an order is cut.</figcaption>
+        <figcaption>Explore the natural colours, textures and finishes of our stone samples before production.</figcaption>
       </figure>
       <div class="about-story-copy">
         <p class="eyebrow">Who we are</p>
@@ -52,29 +52,29 @@
     <div class="container">
       <div class="about-section-head about-company-head">
         <p class="eyebrow" id="about-principles-title">The company</p>
-        <p>Royal Indian Stones, part of the Royal Indian Exports Group, has grown to become India's largest professional certified manufacturer, exporter, importer, buyer, wholesaler, trader, and factory owner of natural stones. We supply high-quality Indian natural stone products, suitable for various applications to our valued clients worldwide at a competitive price and in a short lead time. All of our products are customized to meet the needs and requirements of our clients.</p>
+        <p>Royal Indian Stones, a part of the Royal Indian Exports Group, is a manufacturer and exporter of Indian natural stones. We supply a wide range of stone products for residential, commercial, architectural and landscaping projects worldwide. With a choice of sizes, thicknesses and finishes, we customise our products to meet the specific requirements of each project.</p>
       </div>
       <div class="about-principle-grid about-company-grid">
         <article class="about-principle">
-          <h3>Quality &amp; Dedicated Services</h3>
-          <p>We are recognized for our innovative natural stone products, high quality, and dedicated service. Our quality control team individually selects all of the stones to ensure consistency and quality. A dedicated team of testers and quality assurance specialists who provide long-term project testing and focus on task completion success.</p>
+          <h3>01. Quality at Every Stage</h3>
+          <p>Every natural stone has its own character, colour and texture. Our quality control team carefully selects and inspects each stone, checking its dimensions, finish and overall quality before dispatch.</p>
         </article>
         <article class="about-principle">
-          <h3>Satisfied Overseas Clients</h3>
-          <p>Our satisfied overseas clients with our quality, price, and service are the driving force behind our continued growth and strength. We supply wholesalers, architects, builders, landscapers, and large-scale projects. Long-term relationships with both domestic and international clients are critical to business success.</p>
+          <h3>02. Customers Around the World</h3>
+          <p>We work with architects, builders, wholesalers, importers and landscapers across international markets. Understanding their individual requirements, maintaining clear communication and providing dependable service have helped us build lasting business relationships.</p>
         </article>
         <article class="about-principle">
-          <h3>Close Ties with Suppliers</h3>
-          <p>Because of our strong relationships with Indian suppliers, we can guarantee the best material will be available on carefully planned delivery schedules. By allowing suppliers to access inventory information, we are able to keep sufficient supplies of popular stones on hand and maintain just-in-time production schedules without sacrificing quality standards.</p>
+          <h3>03. Strong Supplier Relationships</h3>
+          <p>Our long-standing relationships with stone suppliers across India give us access to a diverse selection of natural stones. These partnerships help us maintain consistent availability, plan production and meet delivery schedules.</p>
         </article>
         <article class="about-principle">
-          <h3>Large Team of Professionals</h3>
-          <p>The Royal Indian Exports Group has a large team of professionals who handle the processing, dressing, inspection, and shipment of natural stones. As a company succeeds and grows, we have learned through extensive experience how to effectively manage large teams as manpower increases.</p>
+          <h3>04. Our Experienced Team</h3>
+          <p>Behind every order is a team of over 50 professionals who manage sourcing, processing, finishing, inspection and shipping. Their experience and attention to detail help ensure that each order meets our customers' expectations.</p>
         </article>
       </div>
       <div class="about-company-note">
-        <h2>Quality Stones at Competitive Price</h2>
-        <p>The company offers a wide variety of stone products to all the customers and supply best stones at the lowest rates to all our national and international buyers. Our extensive knowledge of different quarries of natural stones of the whole of India enables us to supply quality stones at competitive price.</p>
+        <h2>Quality Natural Stone at Competitive Prices</h2>
+        <p>Our knowledge of India's stone quarries and close relationships with suppliers allow us to offer a wide selection of natural stones at competitive prices. We help customers choose the right material, finish and size to suit their design preferences, project requirements and budget.</p>
       </div>
     </div>
   </section>
