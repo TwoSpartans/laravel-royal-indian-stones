@@ -132,6 +132,10 @@
 </main>
 @endsection
 
+@push('scripts')
+<script src="{{ asset('assets/js/article-gallery.js') }}?v=1" defer></script>
+@endpush
+
 @push('head')
 @if(!empty($articleSchema))
 <script type="application/ld+json">{!! json_encode($articleSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>

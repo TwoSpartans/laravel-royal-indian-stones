@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { publicArticlePath } from './api';
 import { Icon } from './Icon';
 import { useMediaUrl, useProductName } from './mediaCache';
@@ -489,7 +489,7 @@ function BlockSettings(props: Props) {
         </>
       ) : null}
 
-      {selected.type === 'gallery' ? <GallerySettings {...props} /> : null}
+      {selected.type === 'gallery' ? <GallerySettings key={selected.index} {...props} /> : null}
 
       <fieldset className="studio-field">
         <legend>Block</legend>
@@ -639,68 +639,161 @@ function PresetField({
 }
 
 function GallerySettings({ selected, uploading, onUpdateBlock, onUploadBlock }: Props) {
-  if (!selected) {
-    return null;
-  }
-  const items = Array.isArray(selected.attrs.items) ? (selected.attrs.items as Array<Record<string, unknown>>) : [];
+  const items = Array.isArray(selected?.attrs.items) ? (selected.attrs.items as Array<Record<string, unknown>>) : [];
+  const [active, setActive] = useState(0);
+  const previousCount = useRef(items.length);
+  const index = items.length === 0 ? 0 : Math.min(active, items.length - 1);
+  const item = items[index];
+  const mode = String(selected?.attrs.mode ?? 'carousel') === 'grid' ? 'grid' : 'carousel';
+  const heading = String(selected?.attrs.heading ?? '');
   const write = (next: Array<Record<string, unknown>>) => onUpdateBlock({ items: next });
+
+  useEffect(() => {
+    if (items.length > previousCount.current) {
+      setActive(items.length - 1);
+    }
+    previousCount.current = items.length;
+  }, [items.length]);
+
+  if (!selected || !item) {
+    return (
+      <>
+        <Field label="Heading" id="block-gallery-heading" hint={<Counter value={heading} max={120} />}>
+          <input
+            id="block-gallery-heading"
+            value={heading}
+            maxLength={120}
+            onChange={(event) => onUpdateBlock({ heading: event.target.value })}
+          />
+        </Field>
+        <GalleryMode mode={mode} onChange={(value) => onUpdateBlock({ mode: value })} />
+        <FileButton id="block-gallery-file" label="Add photograph" busy={uploading === 'block'} onFile={onUploadBlock} />
+      </>
+    );
+  }
+
+  const patch = (partial: Record<string, unknown>) => {
+    write(items.map((photo, photoIndex) => (photoIndex === index ? { ...photo, ...partial } : photo)));
+  };
+  const move = (to: number) => {
+    if (to < 0 || to >= items.length) {
+      return;
+    }
+    const next = [...items];
+    const [picked] = next.splice(index, 1);
+    next.splice(to, 0, picked);
+    write(next);
+    setActive(to);
+  };
 
   return (
     <>
-      <Field label="Presentation" id="block-gallery-mode">
-        <select id="block-gallery-mode" value={String(selected.attrs.mode ?? 'grid')} onChange={(event) => onUpdateBlock({ mode: event.target.value })}>
-          <option value="grid">Grid</option>
-          <option value="carousel">Carousel</option>
-        </select>
+      <Field label="Heading" id="block-gallery-heading" hint={<Counter value={heading} max={120} />}>
+        <input
+          id="block-gallery-heading"
+          value={heading}
+          maxLength={120}
+          onChange={(event) => onUpdateBlock({ heading: event.target.value })}
+        />
       </Field>
-      {items.map((item, index) => (
-        <fieldset key={`${index}-${String(item.mediaId ?? '')}`} className="studio-field">
-          <legend>Photograph {index + 1}</legend>
-          <label className="studio-check">
-            <input
-              type="checkbox"
-              checked={Boolean(item.decorative)}
-              onChange={(event) => {
-                const next = [...items];
-                next[index] = { ...item, decorative: event.target.checked, alt: event.target.checked ? '' : item.alt };
-                write(next);
-              }}
+      <GalleryMode mode={mode} onChange={(value) => onUpdateBlock({ mode: value })} />
+      {items.length >= 12 ? (
+        <p className="studio-hint">A gallery holds 12 photographs.</p>
+      ) : (
+        <FileButton id="block-gallery-file" label="Add photograph" busy={uploading === 'block'} onFile={onUploadBlock} />
+      )}
+      <ul className="studio-photo-list studio-gallery-photos">
+        {items.map((photo, photoIndex) => (
+          <li key={`${photoIndex}-${String(photo.mediaId ?? '')}`}>
+            <GalleryThumb
+              mediaId={Number(photo.mediaId ?? 0)}
+              pressed={photoIndex === index}
+              label={`Photograph ${photoIndex + 1}`}
+              onSelect={() => setActive(photoIndex)}
             />
-            Decorative
-          </label>
-          {!item.decorative ? (
-            <Field label="Alt text" id={`gallery-alt-${index}`}>
-              <input
-                id={`gallery-alt-${index}`}
-                value={String(item.alt ?? '')}
-                maxLength={140}
-                onChange={(event) => {
-                  const next = [...items];
-                  next[index] = { ...item, alt: event.target.value };
-                  write(next);
-                }}
-              />
-            </Field>
-          ) : null}
-          <Field label="Caption" id={`gallery-caption-${index}`}>
+          </li>
+        ))}
+      </ul>
+      <fieldset className="studio-field">
+        <legend>Photograph {index + 1}</legend>
+        <Field label="Name" id="gallery-name" hint={<Counter value={String(item.caption ?? '')} max={140} />}>
+          <input
+            id="gallery-name"
+            value={String(item.caption ?? '')}
+            maxLength={140}
+            onChange={(event) => patch({ caption: event.target.value })}
+          />
+        </Field>
+        <label className="studio-check">
+          <input
+            type="checkbox"
+            checked={Boolean(item.decorative)}
+            onChange={(event) => patch({ decorative: event.target.checked, alt: event.target.checked ? '' : item.alt })}
+          />
+          Decorative
+        </label>
+        {!item.decorative ? (
+          <Field label="Alt text" id="gallery-alt" hint="Leave this blank to use the name.">
             <input
-              id={`gallery-caption-${index}`}
-              value={String(item.caption ?? '')}
-              maxLength={300}
-              onChange={(event) => {
-                const next = [...items];
-                next[index] = { ...item, caption: event.target.value };
-                write(next);
-              }}
+              id="gallery-alt"
+              value={String(item.alt ?? '')}
+              maxLength={140}
+              onChange={(event) => patch({ alt: event.target.value })}
             />
           </Field>
-          <button type="button" className="studio-btn is-danger" onClick={() => write(items.filter((_item, itemIndex) => itemIndex !== index))}>
-            Remove photograph
+        ) : null}
+        <div className="studio-row">
+          <button type="button" className="studio-btn" disabled={index === 0} onClick={() => move(index - 1)}>
+            <Icon name="arrow-left" size={16} /> Move earlier
           </button>
-        </fieldset>
-      ))}
-      <FileButton id="block-gallery-file" label="Add photograph" busy={uploading === 'block'} onFile={onUploadBlock} />
+          <button type="button" className="studio-btn" disabled={index >= items.length - 1} onClick={() => move(index + 1)}>
+            <Icon name="arrow-right" size={16} /> Move later
+          </button>
+        </div>
+        <button
+          type="button"
+          className="studio-btn is-danger"
+          onClick={() => {
+            write(items.filter((_photo, photoIndex) => photoIndex !== index));
+            setActive(Math.max(0, index - 1));
+          }}
+        >
+          Remove photograph
+        </button>
+      </fieldset>
     </>
+  );
+}
+
+function GalleryMode({ mode, onChange }: { mode: 'grid' | 'carousel'; onChange: (mode: 'grid' | 'carousel') => void }) {
+  return (
+    <fieldset className="studio-field">
+      <legend>Presentation</legend>
+      <div className="studio-segmented">
+        <button type="button" aria-pressed={mode === 'grid'} onClick={() => onChange('grid')}>Grid</button>
+        <button type="button" aria-pressed={mode === 'carousel'} onClick={() => onChange('carousel')}>Carousel</button>
+      </div>
+    </fieldset>
+  );
+}
+
+function GalleryThumb({
+  mediaId,
+  pressed,
+  label,
+  onSelect,
+}: {
+  mediaId: number;
+  pressed: boolean;
+  label: string;
+  onSelect: () => void;
+}) {
+  const url = useMediaUrl(mediaId);
+
+  return (
+    <button type="button" className="studio-gallery-thumb" aria-pressed={pressed} aria-label={label} onClick={onSelect}>
+      {url ? <img src={url} alt="" /> : <span className="studio-hint">{label}</span>}
+    </button>
   );
 }
 

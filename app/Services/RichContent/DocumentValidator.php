@@ -305,13 +305,18 @@ class DocumentValidator
             $this->forbid($item, ['src', 'html', 'style'], $errors, 'gallery');
             $decorative = (bool) ($item['decorative'] ?? false);
             $alt = $this->plain((string) ($item['alt'] ?? ''), 140);
+            $caption = $this->nullable($item['caption'] ?? null, 140);
             if ($decorative && $alt !== '') {
                 $errors[] = 'Gallery alt text and decorative state cannot both be set.';
                 $decorative = false;
             }
+            if (! $decorative && $alt === '' && $caption !== null) {
+                $alt = $caption;
+            }
             $items[] = [
                 'mediaId' => $this->id($item['mediaId'] ?? null),
                 'alt' => $decorative ? '' : $alt,
+                'caption' => $caption,
                 'decorative' => $decorative,
             ];
         }
@@ -319,6 +324,7 @@ class DocumentValidator
         return [
             'type' => 'gallery',
             'attrs' => [
+                'heading' => $this->plain((string) ($attrs['heading'] ?? ''), 120),
                 'mode' => $mode,
                 'items' => $items,
             ],

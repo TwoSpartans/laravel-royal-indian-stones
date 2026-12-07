@@ -78,10 +78,10 @@ class BlockRegistry
             [
                 'type' => 'gallery',
                 'name' => 'Gallery',
-                'description' => 'Several photographs in a grid or a carousel.',
+                'description' => 'A heading and photographs in a grid or a carousel.',
                 'group' => 'Media',
                 'icon' => 'fa-solid fa-images',
-                'nodeVersion' => 2,
+                'nodeVersion' => 3,
             ],
         ];
     }

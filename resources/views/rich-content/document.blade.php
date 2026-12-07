@@ -54,19 +54,63 @@
       @endif
       @break
     @case('gallery')
-      <div class="rich-gallery {{ $frame }} {{ ($attrs['mode'] ?? 'grid') === 'carousel' ? 'is-carousel' : 'is-grid' }}">
-        @if(($attrs['items'] ?? []) === [])
-          <p>Add photographs in the Block settings.</p>
+      @php
+        $mode = ($attrs['mode'] ?? 'grid') === 'carousel' ? 'carousel' : 'grid';
+        $galleryItems = [];
+        foreach ($attrs['items'] ?? [] as $galleryItem) {
+            if (is_array($galleryItem)) {
+                $galleryItems[] = $galleryItem;
+            }
+        }
+        $galleryCount = count($galleryItems);
+        $galleryDensity = $galleryCount >= 5 ? 'is-many' : ($galleryCount <= 1 ? 'is-single' : 'is-pair');
+        $galleryHeading = trim((string) ($attrs['heading'] ?? ''));
+        $galleryHeadingId = 'gallery-heading-'.$loop->index;
+      @endphp
+      <section class="rich-gallery {{ $frame }} is-{{ $mode }} {{ $galleryDensity }}" @if($galleryHeading !== '') aria-labelledby="{{ $galleryHeadingId }}" @endif>
+        @if($galleryHeading !== '' || ($mode === 'carousel' && $galleryCount > 0))
+          <header class="rich-gallery__bar">
+            @if($galleryHeading !== '')
+              <h2 class="rich-gallery__title" id="{{ $galleryHeadingId }}">{{ $galleryHeading }}</h2>
+            @endif
+            @if($mode === 'carousel' && $galleryCount > 0)
+              <div class="rich-gallery__controls">
+                <button type="button" class="rich-gallery__control" data-gallery-prev aria-label="Previous photographs" disabled>
+                  <i class="bx bx-chevron-left" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="rich-gallery__control" data-gallery-next aria-label="Next photographs">
+                  <i class="bx bx-chevron-right" aria-hidden="true"></i>
+                </button>
+              </div>
+            @endif
+          </header>
         @endif
-        @foreach($attrs['items'] ?? [] as $item)
-          @php $photo = is_array($item) ? $media->get((int) ($item['mediaId'] ?? 0)) : null; @endphp
-          @if($photo)
-            <x-picture src="{{ $photo->path }}" alt="{{ ($item['decorative'] ?? false) ? '' : ($item['alt'] ?? '') }}" loading="lazy" sizes="(max-width: 767px) calc(100vw - 32px), calc(50vw - 24px)" />
-          @else
-            <span class="rich-gallery-empty"></span>
-          @endif
-        @endforeach
-      </div>
+        @if($galleryCount === 0)
+          <p class="rich-gallery__empty">Add photographs in the Block settings.</p>
+        @else
+          <div class="rich-gallery__track" tabindex="0">
+            @foreach($galleryItems as $item)
+              @php
+                $photo = $media->get((int) ($item['mediaId'] ?? 0));
+                $decorative = (bool) ($item['decorative'] ?? false);
+                $caption = trim((string) ($item['caption'] ?? ''));
+                $alt = trim((string) ($item['alt'] ?? ''));
+                $name = $decorative ? '' : ($caption !== '' ? $caption : $alt);
+              @endphp
+              <figure class="rich-gallery__card">
+                @if($photo)
+                  <x-picture src="{{ $photo->path }}" alt="{{ $decorative ? '' : ($alt !== '' ? $alt : $name) }}" loading="lazy" sizes="(max-width: 767px) 78vw, 280px" />
+                @else
+                  <span class="rich-gallery-empty"></span>
+                @endif
+                @if($name !== '')
+                  <figcaption>{{ $name }}</figcaption>
+                @endif
+              </figure>
+            @endforeach
+          </div>
+        @endif
+      </section>
       @break
     @case('productSpotlight')
       @php $stone = $products->get((int) ($attrs['productId'] ?? 0)); @endphp

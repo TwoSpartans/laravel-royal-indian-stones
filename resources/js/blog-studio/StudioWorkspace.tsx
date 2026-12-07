@@ -121,7 +121,7 @@ function contentFor(type: string): JSONContent {
     return { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Section heading' }] };
   }
   if (type === 'gallery') {
-    return { type: 'gallery', attrs: { nodeVersion: 2, mode: 'grid', items: [] } };
+    return { type: 'gallery', attrs: { nodeVersion: 3, mode: 'carousel', heading: '', items: [] } };
   }
   if (type === 'splitSection') {
     return {
@@ -817,6 +817,14 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
     const original = instance.state.doc.nodeAt(target.start);
     if (!original || !['image', 'splitSection', 'workshopStory', 'gallery'].includes(original.type.name)) {
       return;
+    }
+    if (original.type.name === 'gallery') {
+      const existing = Array.isArray(original.attrs.items) ? original.attrs.items : [];
+      if (existing.length >= 12) {
+        setNotice({ tone: 'error', text: 'A gallery holds 12 photographs.' });
+
+        return;
+      }
     }
 
     setUploading('block');

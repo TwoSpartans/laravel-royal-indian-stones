@@ -1,8 +1,9 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import type { ReactNodeViewProps } from '@tiptap/react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { frameClasses } from './frameClasses';
+import { Icon } from './Icon';
 import { useMediaUrl, useProductCard, useProductName } from './mediaCache';
 
 function BlockChrome({
@@ -183,21 +184,104 @@ type GalleryItem = {
   decorative?: boolean;
 };
 
+function galleryName(item: GalleryItem): string {
+  if (item.decorative) {
+    return '';
+  }
+  const caption = String(item.caption ?? '').trim();
+  if (caption !== '') {
+    return caption;
+  }
+
+  return String(item.alt ?? '').trim();
+}
+
 function GalleryView({ node, selected }: ReactNodeViewProps) {
-  const mode = String(node.attrs.mode ?? 'grid');
+  const mode = String(node.attrs.mode ?? 'grid') === 'carousel' ? 'carousel' : 'grid';
+  const heading = String(node.attrs.heading ?? '').trim();
   const items = Array.isArray(node.attrs.items) ? (node.attrs.items as GalleryItem[]) : [];
+  let density = 'is-pair';
+  if (items.length >= 5) {
+    density = 'is-many';
+  } else if (items.length <= 1) {
+    density = 'is-single';
+  }
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [atStart, setAtStart] = useState(true);
+  const [atEnd, setAtEnd] = useState(false);
+
+  const sync = () => {
+    const track = trackRef.current;
+    if (!track) {
+      return;
+    }
+    const max = track.scrollWidth - track.clientWidth;
+    setAtStart(track.scrollLeft <= 1);
+    setAtEnd(track.scrollLeft >= max - 1);
+  };
+
+  useLayoutEffect(() => {
+    sync();
+  }, [items.length, mode, heading]);
+
+  const scrollByCard = (direction: number) => {
+    const track = trackRef.current;
+    if (!track) {
+      return;
+    }
+    const card = track.querySelector<HTMLElement>('.rich-gallery__card');
+    const width = (card?.getBoundingClientRect().width ?? track.clientWidth) + 16;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.scrollBy({ left: direction * width, behavior: reduce ? 'auto' : 'smooth' });
+  };
+
+  const hold = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
 
   return (
     <BlockChrome selected={selected} label="Gallery" frame={node.attrs.frame}>
-      <div className={`rich-gallery ${mode === 'carousel' ? 'is-carousel' : 'is-grid'}`}>
+      <section className={`rich-gallery is-${mode} ${density}`}>
+        {heading !== '' || (mode === 'carousel' && items.length > 0) ? (
+          <header className="rich-gallery__bar">
+            {heading !== '' ? <h2 className="rich-gallery__title">{heading}</h2> : null}
+            {mode === 'carousel' && items.length > 0 ? (
+              <div className="rich-gallery__controls">
+                <button
+                  type="button"
+                  className="rich-gallery__control"
+                  aria-label="Previous photographs"
+                  disabled={atStart}
+                  onMouseDown={hold}
+                  onClick={() => scrollByCard(-1)}
+                >
+                  <Icon name="arrow-left" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="rich-gallery__control"
+                  aria-label="Next photographs"
+                  disabled={atEnd}
+                  onMouseDown={hold}
+                  onClick={() => scrollByCard(1)}
+                >
+                  <Icon name="arrow-right" size={16} />
+                </button>
+              </div>
+            ) : null}
+          </header>
+        ) : null}
         {items.length === 0 ? (
-          <p className="studio-node__empty">Add photographs in the Block settings.</p>
+          <p className="rich-gallery__empty">Add photographs</p>
         ) : (
-          items.map((item, index) => (
-            <GalleryPhoto key={`${item.mediaId ?? 'empty'}-${index}`} item={item} />
-          ))
+          <div className="rich-gallery__track" ref={trackRef} tabIndex={0} onScroll={sync}>
+            {items.map((item, index) => (
+              <GalleryPhoto key={`${item.mediaId ?? 'empty'}-${index}`} item={item} />
+            ))}
+          </div>
         )}
-      </div>
+      </section>
     </BlockChrome>
   );
 }
@@ -205,15 +289,17 @@ function GalleryView({ node, selected }: ReactNodeViewProps) {
 function GalleryPhoto({ item }: { item: GalleryItem }) {
   const mediaId = Number(item.mediaId ?? 0);
   const url = useMediaUrl(mediaId);
-
-  if (mediaId <= 0 || !url) {
-    return <p className="studio-node__empty">A photograph in this gallery is missing.</p>;
-  }
+  const name = galleryName(item);
+  const alt = item.decorative ? '' : String(item.alt ?? '').trim() || name;
 
   return (
-    <figure>
-      <img src={url} alt={item.decorative ? '' : String(item.alt ?? '')} />
-      {item.caption ? <figcaption>{item.caption}</figcaption> : null}
+    <figure className="rich-gallery__card">
+      {mediaId > 0 && url ? (
+        <img src={url} alt={alt} />
+      ) : (
+        <span className="rich-gallery-empty">A photograph in this gallery is missing.</span>
+      )}
+      {name !== '' ? <figcaption>{name}</figcaption> : null}
     </figure>
   );
 }
@@ -388,8 +474,9 @@ export const StudioGallery = Node.create({
   selectable: true,
   addAttributes() {
     return {
-      nodeVersion: { default: 2 },
-      mode: { default: 'grid' },
+      nodeVersion: { default: 3 },
+      heading: { default: '' },
+      mode: { default: 'carousel' },
       items: { default: [] },
     };
   },

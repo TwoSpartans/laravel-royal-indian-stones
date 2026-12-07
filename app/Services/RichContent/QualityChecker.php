@@ -184,22 +184,30 @@ class QualityChecker
     private function galleryCheck(array &$items, int $index, string $blockId, array $attrs, mixed $media): void
     {
         $photos = is_array($attrs['items'] ?? null) ? $attrs['items'] : [];
+        $heading = trim((string) ($attrs['heading'] ?? ''));
         $state = 'ready';
         $explanation = 'The gallery photographs are described.';
         if ($photos === []) {
             $state = 'blocked';
             $explanation = 'Add at least one photograph to the gallery.';
-        }
-        foreach ($photos as $photo) {
-            if (! is_array($photo)) {
-                continue;
+        } else {
+            foreach ($photos as $photo) {
+                if (! is_array($photo)) {
+                    continue;
+                }
+                $id = (int) ($photo['mediaId'] ?? 0);
+                $alt = trim((string) ($photo['alt'] ?? ''));
+                $name = trim((string) ($photo['caption'] ?? ''));
+                $described = (bool) ($photo['decorative'] ?? false) || $alt !== '' || $name !== '';
+                if ($id < 1 || ! $media->has($id) || ! $described) {
+                    $state = 'blocked';
+                    $explanation = 'Every gallery photograph needs a library image and a name or alt text.';
+                    break;
+                }
             }
-            $id = (int) ($photo['mediaId'] ?? 0);
-            $alt = trim((string) ($photo['alt'] ?? ''));
-            if ($id < 1 || ! $media->has($id) || (! ($photo['decorative'] ?? false) && $alt === '')) {
-                $state = 'blocked';
-                $explanation = 'Every gallery photograph needs a library image and its own alt text.';
-                break;
+            if ($state === 'ready' && $heading === '') {
+                $state = 'attention';
+                $explanation = 'Add a heading for the gallery.';
             }
         }
         $items[] = $this->item('gallery-'.$blockId, $state, 'Media', 'Gallery', $explanation, $blockId, $index);
@@ -277,7 +285,7 @@ class QualityChecker
             if (! is_array($node)) {
                 continue;
             }
-            if (in_array($node['type'] ?? '', ['image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta'], true)) {
+            if (in_array($node['type'] ?? '', ['image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery'], true)) {
                 return true;
             }
             foreach ((array) ($node['content'] ?? []) as $child) {

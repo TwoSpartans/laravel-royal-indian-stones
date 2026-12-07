@@ -553,6 +553,162 @@ class BlogStudioTest extends TestCase
         $this->assertSame(7, $post->refresh()->view_count);
     }
 
+    public function test_a_gallery_keeps_its_heading_and_the_name_under_each_photograph(): void
+    {
+        $admin = User::factory()->create();
+        $media = JournalMedia::query()->create([
+            'path' => 'storage/journal/9/quarry-face.jpg',
+            'alt' => 'Quarry face',
+        ]);
+        $post = $this->studioPost();
+
+        $saved = $this->actingAs($admin)->putJson('/admin/posts/'.$post->id.'/studio', [
+            'baseVersion' => 1,
+            'document' => $this->document([
+                ['type' => 'gallery', 'attrs' => [
+                    'heading' => 'From the quarry <script>alert(1)</script>',
+                    'mode' => 'carousel',
+                    'items' => [
+                        ['mediaId' => $media->id, 'alt' => '', 'caption' => 'Dholpur slab <b>cut</b>'],
+                        ['mediaId' => $media->id, 'alt' => '', 'caption' => 'Stacked tiles', 'decorative' => true],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $saved->assertOk();
+        $attrs = $post->refresh()->body_document['content'][0]['attrs'];
+        $this->assertSame('From the quarry alert(1)', $attrs['heading']);
+        $this->assertSame('carousel', $attrs['mode']);
+        $this->assertSame('Dholpur slab cut', $attrs['items'][0]['caption']);
+        $this->assertSame('Dholpur slab cut', $attrs['items'][0]['alt']);
+        $this->assertFalse($attrs['items'][0]['decorative']);
+        $this->assertSame('Stacked tiles', $attrs['items'][1]['caption']);
+        $this->assertSame('', $attrs['items'][1]['alt']);
+        $this->assertTrue($attrs['items'][1]['decorative']);
+    }
+
+    public function test_a_carousel_gallery_renders_the_heading_name_and_controls(): void
+    {
+        $media = JournalMedia::query()->create([
+            'path' => 'storage/journal/9/quarry-face.jpg',
+            'alt' => 'Quarry face',
+        ]);
+        Post::query()->create([
+            'slug' => 'quarry-gallery',
+            'title' => 'Quarry gallery',
+            'summary' => 'Photographs from the Dholpur quarry, with the stone named under each one.',
+            'body' => '',
+            'content_source' => 'studio',
+            'status' => 'published',
+            'is_published' => true,
+            'body_document' => $this->document([
+                ['type' => 'gallery', 'attrs' => [
+                    'heading' => 'From the Dholpur quarry',
+                    'mode' => 'carousel',
+                    'items' => [
+                        ['mediaId' => $media->id, 'alt' => 'Dholpur slab', 'caption' => 'Dholpur slab'],
+                        ['mediaId' => $media->id, 'alt' => '', 'caption' => 'Marker that stays hidden', 'decorative' => true],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $this->get('/quarry-gallery')
+            ->assertOk()
+            ->assertSee('is-carousel', false)
+            ->assertSee('rich-gallery__card', false)
+            ->assertSee('From the Dholpur quarry')
+            ->assertSee('Dholpur slab')
+            ->assertSee('Previous photographs')
+            ->assertSee('Next photographs')
+            ->assertSee('storage/journal/9/quarry-face.jpg', false)
+            ->assertDontSee('Marker that stays hidden');
+    }
+
+    public function test_a_grid_gallery_renders_the_heading_and_name_without_controls(): void
+    {
+        $media = JournalMedia::query()->create([
+            'path' => 'storage/journal/9/paver.jpg',
+            'alt' => 'Courtyard paver',
+        ]);
+        Post::query()->create([
+            'slug' => 'paver-grid',
+            'title' => 'Paver grid',
+            'summary' => 'A grid of courtyard pavers with a name under the photograph.',
+            'body' => '',
+            'content_source' => 'studio',
+            'status' => 'published',
+            'is_published' => true,
+            'body_document' => $this->document([
+                ['type' => 'gallery', 'attrs' => [
+                    'heading' => 'Stone details',
+                    'mode' => 'grid',
+                    'items' => [
+                        ['mediaId' => $media->id, 'alt' => 'Courtyard paver', 'caption' => 'Courtyard paver'],
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $this->get('/paver-grid')
+            ->assertOk()
+            ->assertSee('is-grid is-single', false)
+            ->assertSee('Stone details')
+            ->assertSee('Courtyard paver')
+            ->assertDontSee('Previous photographs')
+            ->assertDontSee('Next photographs');
+    }
+
+    public function test_publish_returns_422_until_a_gallery_photograph_has_a_name(): void
+    {
+        $admin = User::factory()->create();
+        $media = JournalMedia::query()->create([
+            'path' => 'storage/journal/9/quarry-face.jpg',
+            'alt' => 'Quarry face',
+        ]);
+        $post = $this->studioPost();
+        $post->title = 'Quarry faces';
+        $post->summary = $this->readyExcerpt();
+        $post->body_document = $this->document([
+            ['type' => 'gallery', 'attrs' => [
+                'heading' => 'Quarry faces',
+                'mode' => 'carousel',
+                'items' => [
+                    ['mediaId' => $media->id, 'alt' => ''],
+                ],
+            ]],
+        ]);
+        $post->save();
+
+        $missingName = $this->actingAs($admin)->postJson('/admin/posts/'.$post->id.'/studio/publish');
+
+        $missingName->assertStatus(422);
+        $missingName->assertJsonFragment([
+            'explanation' => 'Every gallery photograph needs a library image and a name or alt text.',
+        ]);
+        $this->assertFalse($post->refresh()->is_published);
+
+        $this->actingAs($admin)->putJson('/admin/posts/'.$post->id.'/studio', [
+            'baseVersion' => 1,
+            'document' => $this->document([
+                ['type' => 'gallery', 'attrs' => [
+                    'heading' => 'Quarry faces',
+                    'mode' => 'carousel',
+                    'items' => [
+                        ['mediaId' => $media->id, 'alt' => '', 'caption' => 'Fresh-cut block'],
+                    ],
+                ]],
+            ]),
+        ])->assertOk();
+
+        $this->actingAs($admin)->postJson('/admin/posts/'.$post->id.'/studio/publish')->assertOk();
+        $published = $post->refresh();
+        $this->assertTrue($published->is_published);
+        $this->assertSame('Fresh-cut block', $published->body_document['content'][0]['attrs']['items'][0]['alt']);
+        $this->assertSame('Fresh-cut block', $published->body_document['content'][0]['attrs']['items'][0]['caption']);
+    }
+
     private function readyExcerpt(): string
     {
         return 'Sandstone, limestone, marble and granite notes from the Jodhpur yard, written so a buyer can judge the colour, the finish, and how the surface will wear outdoors.';
