@@ -77,7 +77,7 @@ class PublicSiteTest extends TestCase
             ->assertDontSee('Relevant Products');
         $this->get('/sandstone-jodhpur-pink.html')->assertRedirect('/sandstone-jodhpur-pink');
         $this->get('/contact?product=sandstone-jodhpur-pink')->assertOk()->assertSee('Quotation: Jodhpur Pink Sandstone');
-        $this->get('/aboutus')->assertOk()->assertSee('Who we are')->assertDontSee('A Jodhpur stone house for buildings and landscapes.');
+        $this->get('/aboutus')->assertOk()->assertDontSee('Who we are')->assertDontSee('A Jodhpur stone house for buildings and landscapes.');
     }
 
     public function test_public_addresses_canonicalize_and_search_text_stays_specific(): void

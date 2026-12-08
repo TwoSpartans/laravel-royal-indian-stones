@@ -39,8 +39,8 @@
         <figcaption>Explore the natural colours, textures and finishes of our stone samples before production.</figcaption>
       </figure>
       <div class="about-story-copy">
-        <p class="eyebrow">Who we are</p>
         <h1 id="about-story-title">Royal Indian Exports</h1>
+        <p>Royal Indian Stones, a part of the Royal Indian Exports Group, is a manufacturer and exporter of Indian natural stones. We supply a wide range of stone products for residential, commercial, architectural and landscaping projects worldwide. With a choice of sizes, thicknesses and finishes, we customise our products to meet the specific requirements of each project.</p>
         <p>Royal Indian Stones began its journey in the domestic market before expanding into international exports in 2011. Today, we supply a wide range of Indian natural stones, including granite, marble, sandstone, limestone, slate, quartzite, travertine and basalt. Our collection also includes stone chips, pebbles and cobbles for construction, landscaping and decorative applications worldwide.</p>
         <p>With a team of over 50 professionals, we work closely with our customers to understand their requirements and help them find the right stone for their projects. From sourcing and processing to quality checks and timely delivery, we take care at every step. We believe in building lasting relationships through honest communication, consistent quality, ethical sourcing and environmentally responsible practices.</p>
         <p class="about-identity">Manufacturer · Exporter · Factory Owner</p>

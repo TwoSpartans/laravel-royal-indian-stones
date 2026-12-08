@@ -589,11 +589,11 @@ a.about-principle:hover{transform:none}
 .about-page>section{padding:16px 0}
 .about-page .about-section-head{margin-bottom:16px}
 .about-page .about-story-grid{gap:24px 40px}
-.about-story h1{margin:0 0 16px;font-size:clamp(32px,4vw,52px);font-weight:560;line-height:1.08}
+#about-story-title{margin:0 0 16px;font-size:var(--h2);font-weight:500;line-height:1.2;letter-spacing:-.015em}
 @media(max-width:767px){
 #hero.home-hero .hero-shade{background:linear-gradient(90deg,#2b232073,#2b23203d)}
 .about-page>section{padding:12px 0}
-.about-story h1{font-size:clamp(30px,8vw,40px)}
+#about-story-title{font-size:var(--h2)}
 }
 .home-page .stone-origin-copy>p,
 .home-page .enquiry-band .container>div>p:not(.eyebrow){
@@ -720,7 +720,7 @@ a.about-principle:hover{transform:none}
 .about-page .about-company-head,.about-page .about-company-note{max-width:none;width:100%}
 .about-company-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .about-company-grid .about-principle h3{margin-top:0}
-.about-company-note{margin-top:28px;padding-top:28px;border-top:1px solid var(--ris-line)}
+.about-company-note{padding-top:20px;border-top:1px solid var(--ris-line);margin-bottom:10px}
 .about-company-note h2{margin:0 0 12px;font-size:clamp(1.6rem,2vw,2.1rem);font-weight:560;line-height:1.2}
 .about-company-note p{margin:0;color:var(--ris-muted);font-size:1.05rem;line-height:1.7}
 @media(max-width:639px){.about-company-grid{grid-template-columns:minmax(0,1fr)}}

@@ -57,7 +57,7 @@ class ContentAndAdminTest extends TestCase
 
         $this->get('/aboutus')
             ->assertOk()
-            ->assertSee('Who we are')
+            ->assertDontSee('Who we are')
             ->assertSee('about-story-title">Royal Indian Exports', false)
             ->assertDontSee('We also buy, import, and wholesale it for clients in India and overseas.')
             ->assertSee('Royal Indian Exports Group')
