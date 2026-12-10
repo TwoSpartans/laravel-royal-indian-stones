@@ -48,12 +48,8 @@
     </div>
   </section>
 
-  <section class="about-principles" aria-labelledby="about-principles-title">
+  <section class="about-principles" aria-label="The company">
     <div class="container">
-      <div class="about-section-head about-company-head">
-        <p class="eyebrow" id="about-principles-title">The company</p>
-        <p>Royal Indian Stones, a part of the Royal Indian Exports Group, is a manufacturer and exporter of Indian natural stones. We supply a wide range of stone products for residential, commercial, architectural and landscaping projects worldwide. With a choice of sizes, thicknesses and finishes, we customise our products to meet the specific requirements of each project.</p>
-      </div>
       <div class="about-principle-grid about-company-grid">
         <article class="about-principle">
           <h3>01. Quality at Every Stage</h3>
