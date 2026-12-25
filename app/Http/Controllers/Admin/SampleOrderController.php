@@ -38,16 +38,15 @@ class SampleOrderController extends Controller
     public function update(Request $request, SampleOrder $sampleOrder): RedirectResponse
     {
         $data = $request->validate([
-            'status' => ['required', Rule::enum(SampleOrderStatus::class)],
-            'payment_status' => ['required', Rule::enum(SamplePaymentStatus::class)],
+            'status' => ['required', Rule::enum(SampleOrderStatus::class)->only($sampleOrder->statusChoices())],
+            'payment_status' => ['required', Rule::enum(SamplePaymentStatus::class)->only($sampleOrder->paymentStatusChoices())],
             'tracking_carrier' => ['nullable', 'string', 'max:120'],
             'tracking_number' => ['nullable', 'string', 'max:120'],
-            'tracking_url' => ['nullable', 'url', 'max:255'],
+            'tracking_url' => ['nullable', 'url:http,https', 'max:255'],
+        ], [
+            'status' => 'That order status does not fit the current payment. Reload the order and try again.',
+            'payment_status' => 'The payment changed or cannot move to that state. Reload the order and try again. Only Razorpay marks an order paid.',
         ]);
-
-        if ($data['payment_status'] === SamplePaymentStatus::Paid->value && $sampleOrder->payment_status !== SamplePaymentStatus::Paid) {
-            return back()->with('error', 'Payment can be marked paid only after Razorpay verification.');
-        }
 
         $sampleOrder->fill($data);
         if ($sampleOrder->status === SampleOrderStatus::Shipped && $sampleOrder->shipped_at === null) {

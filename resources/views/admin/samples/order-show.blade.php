@@ -16,7 +16,7 @@
     <div class="col-md-4">
       <label class="form-label">Order status</label>
       <select class="form-select" name="status">
-        @foreach(\App\Enums\SampleOrderStatus::cases() as $status)
+        @foreach($order->statusChoices() as $status)
           <option value="{{ $status->value }}" @selected($order->status === $status)>{{ $status->label() }}</option>
         @endforeach
       </select>
@@ -24,10 +24,8 @@
     <div class="col-md-4">
       <label class="form-label">Payment status</label>
       <select class="form-select" name="payment_status">
-        @foreach(\App\Enums\SamplePaymentStatus::cases() as $status)
-          @if($status->value !== 'paid' || $order->payment_status->value === 'paid')
-            <option value="{{ $status->value }}" @selected($order->payment_status === $status)>{{ $status->label() }}</option>
-          @endif
+        @foreach($order->paymentStatusChoices() as $status)
+          <option value="{{ $status->value }}" @selected($order->payment_status === $status)>{{ $status->label() }}</option>
         @endforeach
       </select>
     </div>

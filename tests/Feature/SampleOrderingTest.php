@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\FollowUpStatus;
 use App\Enums\QuotationStatus;
+use App\Enums\SampleOrderStatus;
 use App\Enums\SamplePaymentStatus;
 use App\Mail\EnquiryAdminReceived;
 use App\Mail\EnquiryBuyerReceived;
+use App\Mail\SampleOrderPaid;
 use App\Models\Category;
 use App\Models\CategorySizeGrade;
 use App\Models\Enquiry;
@@ -22,8 +24,12 @@ use App\Services\RazorpayGateway;
 use App\Support\SampleDefaults;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Tests\TestCase;
 
 class SampleOrderingTest extends TestCase
@@ -491,6 +497,184 @@ class SampleOrderingTest extends TestCase
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Natural', 'quantity' => 1])->assertOk();
         $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect('/samples/orders/'.$order->reference.'/pay');
         $this->assertDatabaseCount('sample_orders', 1);
+    }
+
+    public function test_a_repeated_checkout_returns_the_order_after_the_cart_is_emptied(): void
+    {
+        $order = $this->placeOrder();
+
+        $this->post('/samples/checkout', $this->checkoutPayload())
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('samples.pay', $order));
+
+        $this->assertDatabaseCount('sample_orders', 1);
+    }
+
+    public function test_a_separate_billing_address_is_saved(): void
+    {
+        $order = $this->placeOrder([
+            'billing_same_as_shipping' => '0',
+            'billing_name' => 'Sharma Accounts',
+            'billing_address_line_1' => '2 Ledger Lane',
+            'billing_city' => 'London',
+            'billing_postal_code' => 'E1 6AN',
+            'billing_country' => 'GB',
+        ]);
+
+        $this->assertFalse($order->billing_same_as_shipping);
+        $this->assertSame('2 Ledger Lane', $order->billing_address_line_1);
+    }
+
+    public function test_reloading_the_pay_page_keeps_the_same_razorpay_order(): void
+    {
+        $order = $this->placeOrder();
+        $this->partialMock(RazorpayGateway::class, function ($mock): void {
+            $mock->shouldReceive('isConfigured')->andReturn(true);
+            $mock->shouldReceive('key')->andReturn('rzp_test_key');
+            $mock->shouldReceive('createOrder')->once()->andReturn(['id' => 'order_first', 'amount' => 10000, 'currency' => 'USD']);
+        });
+
+        $this->get(route('samples.pay', $order))->assertOk()->assertSee('order_first');
+        $this->get(route('samples.pay', $order))->assertOk()->assertSee('order_first');
+
+        $this->assertDatabaseCount('sample_payment_attempts', 1);
+    }
+
+    public function test_a_payment_made_on_an_earlier_razorpay_order_is_still_matched_once(): void
+    {
+        Mail::fake();
+        $order = $this->placeOrder();
+        foreach (['order_old', 'order_new'] as $razorpayOrderId) {
+            $order->paymentAttempts()->create(['status' => 'created', 'amount' => $order->total, 'currency' => 'USD', 'razorpay_order_id' => $razorpayOrderId]);
+        }
+        $order->forceFill(['razorpay_order_id' => 'order_new'])->save();
+
+        $this->sendWebhook('payment.captured', 'order_old', 'pay_1')->assertOk();
+        $this->sendWebhook('order.paid', 'order_old', 'pay_1')->assertOk();
+
+        $order->refresh();
+        $this->assertSame(SamplePaymentStatus::Paid, $order->payment_status);
+        $this->assertSame('pay_1', $order->razorpay_payment_id);
+        $this->assertSame(1, $order->events()->where('note', 'Payment verified.')->count());
+        Mail::assertSent(SampleOrderPaid::class, 2);
+
+        $this->sendWebhook('payment.captured', 'order_new', 'pay_2')->assertOk();
+        $this->assertSame('pay_1', $order->fresh()->razorpay_payment_id);
+        $this->assertSame(1, $order->events()->where('note', 'like', 'Another payment (pay_2)%')->count());
+    }
+
+    public function test_a_cancelled_order_cannot_be_paid_and_a_late_payment_is_recorded(): void
+    {
+        Mail::fake();
+        $order = $this->placeOrder();
+        $order->forceFill(['razorpay_order_id' => 'order_late', 'status' => SampleOrderStatus::Cancelled])->save();
+        $this->partialMock(RazorpayGateway::class, function ($mock): void {
+            $mock->shouldReceive('isConfigured')->andReturn(true);
+            $mock->shouldNotReceive('createOrder');
+        });
+
+        $this->get(route('samples.pay', $order))->assertOk()->assertSee('This order is closed');
+        $this->sendWebhook('payment.failed', 'order_late', 'pay_0')->assertOk();
+        $this->assertSame(SampleOrderStatus::Cancelled, $order->fresh()->status);
+
+        $this->sendWebhook('payment.captured', 'order_late', 'pay_late')->assertOk();
+        $order->refresh();
+        $this->assertSame(SampleOrderStatus::Cancelled, $order->status);
+        $this->assertSame(SamplePaymentStatus::Paid, $order->payment_status);
+        Mail::assertNothingSent();
+    }
+
+    public function test_an_old_admin_form_cannot_undo_a_payment(): void
+    {
+        $admin = User::factory()->create();
+        $order = $this->placeOrder();
+        $order->forceFill(['status' => SampleOrderStatus::Paid, 'payment_status' => SamplePaymentStatus::Paid])->save();
+        $url = route('admin.sample-orders.update', $order);
+
+        $this->actingAs($admin)->put($url, ['status' => 'pending_payment', 'payment_status' => 'pending'])
+            ->assertSessionHasErrors(['status', 'payment_status' => 'The payment changed or cannot move to that state. Reload the order and try again. Only Razorpay marks an order paid.']);
+        $this->assertSame(SamplePaymentStatus::Paid, $order->fresh()->payment_status);
+
+        $this->actingAs($admin)->put($url, ['status' => 'cancelled', 'payment_status' => 'refunded'])->assertSessionHasNoErrors();
+        $this->assertSame(SamplePaymentStatus::Refunded, $order->fresh()->payment_status);
+    }
+
+    public function test_an_administrator_cannot_mark_an_unpaid_order_paid(): void
+    {
+        $admin = User::factory()->create();
+        $order = $this->placeOrder();
+
+        $this->actingAs($admin)
+            ->put(route('admin.sample-orders.update', $order), ['status' => 'paid', 'payment_status' => 'paid'])
+            ->assertSessionHasErrors(['status', 'payment_status']);
+
+        $this->assertSame(SamplePaymentStatus::Pending, $order->fresh()->payment_status);
+    }
+
+    public function test_a_reply_that_cannot_be_emailed_is_reported_to_the_administrator(): void
+    {
+        $admin = User::factory()->create();
+        $enquiry = Enquiry::query()->create([
+            'name' => 'Asha Sharma',
+            'email' => 'asha@example.com',
+            'subject' => 'Bulk quote',
+            'message' => 'Quote please',
+            'inquiry_type' => 'bulk_export',
+            'follow_up_status' => FollowUpStatus::cases()[0],
+        ]);
+        Event::listen(MessageSending::class, function (): void {
+            throw new RuntimeException('The mail server refused the message.');
+        });
+
+        $this->actingAs($admin)
+            ->post(route('admin.inquiries.replies.store', $enquiry), ['body' => 'Here is your price.'])
+            ->assertSessionHas('error');
+
+        $this->assertNotSame(FollowUpStatus::Replied, $enquiry->fresh()->follow_up_status);
+        $this->assertDatabaseHas('enquiry_replies', ['enquiry_id' => $enquiry->id, 'emailed' => false]);
+    }
+
+    public function test_saving_a_product_sample_setup_keeps_the_weight_step(): void
+    {
+        $admin = User::factory()->create();
+        $product = $this->pebbleProduct();
+        ProductSampleConfig::query()->create(['product_id' => $product->id, 'weight_increment_kg' => 2]);
+
+        $this->actingAs($admin)->get(route('admin.sample-products.edit', $product))->assertOk()->assertSee('name="weight_increment_kg"', false);
+        $this->actingAs($admin)->put(route('admin.sample-products.update', $product), ['weight_max_kg' => 10, 'sample_mode' => '', 'sample_dimensions' => ''])->assertSessionHasNoErrors();
+
+        $this->assertSame(2.0, (float) ProductSampleConfig::query()->where('product_id', $product->id)->value('weight_increment_kg'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function placeOrder(array $overrides = []): SampleOrder
+    {
+        $product = $this->sandstoneProduct();
+        $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
+        $this->post('/samples/checkout', $this->checkoutPayload($overrides))->assertSessionHasNoErrors();
+
+        return SampleOrder::query()->firstOrFail();
+    }
+
+    private function sendWebhook(string $event, string $razorpayOrderId, string $paymentId): TestResponse
+    {
+        config(['services.razorpay.webhook_secret' => 'whsec_test']);
+        $payload = json_encode([
+            'event' => $event,
+            'payload' => ['payment' => ['entity' => [
+                'id' => $paymentId,
+                'order_id' => $razorpayOrderId,
+                'amount' => 10000,
+                'currency' => 'USD',
+            ]]],
+        ], JSON_THROW_ON_ERROR);
+
+        return $this->call('POST', '/payments/razorpay/webhook', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_RAZORPAY_SIGNATURE' => hash_hmac('sha256', $payload, 'whsec_test'),
+        ], $payload);
     }
 
     private function sandstoneProduct(): Product

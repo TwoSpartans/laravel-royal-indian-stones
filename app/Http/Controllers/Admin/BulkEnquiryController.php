@@ -91,11 +91,15 @@ class BulkEnquiryController extends Controller
             $reply->forceFill(['emailed' => true])->save();
         } catch (Throwable $exception) {
             report($exception);
+
+            return back()
+                ->withInput()
+                ->with('error', 'The reply was saved but the email could not be sent. The buyer has not received it.');
         }
 
         $enquiry->forceFill(['follow_up_status' => FollowUpStatus::Replied])->save();
 
-        return back()->with('status', 'Reply saved.');
+        return back()->with('status', 'Reply sent to '.$enquiry->email.'.');
     }
 
     public function download(Enquiry $enquiry, EnquiryAttachment $attachment): StreamedResponse

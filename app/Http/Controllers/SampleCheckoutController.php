@@ -66,7 +66,9 @@ class SampleCheckoutController extends Controller
 
         $payment = null;
         $paymentError = null;
-        if ($razorpay->isConfigured()) {
+        if (! $sampleOrder->acceptsPayment()) {
+            $paymentError = 'This order is closed, so it cannot be paid. Please contact us if you still need the samples.';
+        } elseif ($razorpay->isConfigured()) {
             try {
                 $payment = $checkout->startPayment($sampleOrder);
             } catch (\Throwable $exception) {

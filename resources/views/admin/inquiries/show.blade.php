@@ -62,10 +62,10 @@
 <form method="post" action="{{ route('admin.inquiries.replies.store', $enquiry) }}" class="card card-body">
   @csrf
   <label class="form-label" for="body">Reply to buyer</label>
-  <textarea class="form-control" id="body" name="body" rows="4" required></textarea>
+  <textarea class="form-control" id="body" name="body" rows="4" required>{{ old('body') }}</textarea>
   <button class="btn btn-dark mt-2" type="submit">Send reply</button>
   @foreach($enquiry->replies as $reply)
-    <p class="mt-2 mb-0">{{ $reply->body }}</p>
+    <p class="mt-2 mb-0"><strong>{{ $reply->emailed ? 'Emailed' : 'Not emailed' }}</strong> · {{ $reply->body }}</p>
   @endforeach
 </form>
 @endsection

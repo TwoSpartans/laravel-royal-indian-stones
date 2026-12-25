@@ -32,6 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             FlushSitemapUpdates::class,
         ]);
+        $middleware->trimStrings(except: [
+            fn (Request $request): bool => $request->is('admin/posts/*/studio'),
+        ]);
         $middleware->preventRequestForgery(except: [
             'payments/razorpay/webhook',
         ]);

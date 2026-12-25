@@ -75,7 +75,7 @@ class BlogStudioController extends Controller
     {
         $this->studio->publishDue();
         if (! $post->isStudio()) {
-            $this->studio->migrateClassic($post->fresh() ?? $post);
+            $this->studio->openClassic($post->fresh() ?? $post);
             $post->refresh();
         }
         $post->load('draft');
@@ -100,7 +100,7 @@ class BlogStudioController extends Controller
                     'slug' => (string) $slug,
                     'excerpt' => (string) $qualityPost->summary,
                     'status' => $post->status ?: 'draft',
-                    'contentSource' => $post->content_source ?: 'classic',
+                    'contentSource' => 'studio',
                     'isLive' => $post->isLive(),
                     'hasDraftRevision' => $post->draft !== null,
                     'publishedAt' => $post->published_on?->toDateString(),

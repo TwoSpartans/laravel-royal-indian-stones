@@ -314,7 +314,7 @@ class ProductController extends Controller
             $path = $image->path;
             $image->delete();
 
-            if (ProductImage::query()->where('path', $path)->exists()) {
+            if (ProductImage::query()->where('path', $path)->exists() || Category::query()->where('image', $path)->exists()) {
                 return;
             }
 

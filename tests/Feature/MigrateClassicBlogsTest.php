@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Models\PostCategory;
 use App\Models\PostReference;
 use App\Models\User;
+use App\Services\BlogStudio\StudioDocumentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -134,6 +135,65 @@ HTML;
         $this->assertSame('studio', $post->content_source);
         $this->assertSame('<p>The crate is labelled.</p><h3>In the yard</h3>', $post->classic_body_backup);
         $this->assertSame(3, collect($post->body_document['content'])->firstWhere('type', 'heading')['attrs']['level']);
+    }
+
+    public function test_opening_a_live_classic_article_leaves_its_public_page_alone_until_publish(): void
+    {
+        $admin = User::factory()->create();
+        $body = '<p>The crate is <strong>labelled</strong> by hand in the yard before it is loaded.</p>';
+        $post = Post::query()->create([
+            'slug' => 'live-classic',
+            'title' => 'Live classic article about crates',
+            'summary' => 'Sandstone, limestone, marble and granite notes from the Jodhpur yard, written so a buyer can judge the colour, the finish, and how the surface will wear outdoors.',
+            'body' => $body,
+            'content_source' => 'classic',
+            'status' => 'published',
+            'is_published' => true,
+            'published_on' => '2026-01-05',
+            'lock_version' => 1,
+        ]);
+
+        $this->actingAs($admin)->get('/admin/posts/'.$post->id.'/studio')->assertOk()->assertSee('by hand in the yard');
+
+        $post->refresh();
+        $this->assertSame('classic', $post->content_source);
+        $this->assertNull($post->body_document);
+        $this->assertSame($body, $post->body);
+        $this->assertNotNull($post->draft);
+
+        $this->actingAs($admin)->putJson(route('admin.posts.studio.save', $post), [
+            'baseVersion' => 1,
+            'schemaVersion' => 1,
+            'content' => $post->draft->document,
+        ])->assertOk();
+        $this->assertSame('classic', $post->fresh()->content_source);
+
+        app(StudioDocumentService::class)->publish($post->fresh());
+        $post->refresh();
+        $this->assertSame('studio', $post->content_source);
+        $this->assertSame($body, $post->classic_body_backup);
+        $this->get('/live-classic')->assertOk()->assertSee('is <strong>labelled</strong> by hand', false);
+    }
+
+    public function test_a_live_article_cannot_be_taken_offline_by_the_schedule_actions(): void
+    {
+        $admin = User::factory()->create();
+        $post = Post::query()->create([
+            'slug' => 'live-studio',
+            'title' => 'Live studio article',
+            'summary' => 'Live.',
+            'body' => '',
+            'content_source' => 'studio',
+            'status' => 'published',
+            'is_published' => true,
+            'published_on' => '2026-01-05',
+            'lock_version' => 1,
+        ]);
+
+        $this->actingAs($admin)->postJson(route('admin.posts.studio.schedule', $post), ['publishAt' => now()->addDay()->toDateTimeString()])->assertUnprocessable();
+        $this->actingAs($admin)->deleteJson(route('admin.posts.studio.schedule.cancel', $post))->assertOk();
+
+        $this->assertTrue($post->fresh()->isLive());
     }
 
     public function test_a_failed_schedule_stores_the_reason_and_can_be_published_after_the_fix(): void

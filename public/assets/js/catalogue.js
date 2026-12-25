@@ -186,7 +186,7 @@
     paintSelection();
   }
 
-  fetch('assets/data/products.json').then((response) => {
+  fetch('/catalogue/products.json').then((response) => {
     if (!response.ok) throw new Error('Catalogue unavailable');
     return response.json();
   }).then((data) => {

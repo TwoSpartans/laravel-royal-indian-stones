@@ -81,8 +81,8 @@
 <script src="{{ asset('assets/vendor/waypoints/noframework.waypoints.js') }}" defer></script>
 <script src="{{ asset('assets/js/ajax_jquery.js') }}" defer></script>
 <script src="{{ asset('assets/js/main.js') }}?v=10" defer></script>
-<script src="{{ asset('assets/js/site.js') }}?v=3" defer></script>
-<script src="{{ asset('assets/js/samples.js') }}?v=3" defer></script>
+<script src="{{ asset('assets/js/site.js') }}?v=4" defer></script>
+<script src="{{ asset('assets/js/samples.js') }}?v=4" defer></script>
 @stack('scripts')
 </body>
 </html>

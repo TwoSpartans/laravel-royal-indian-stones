@@ -33,6 +33,14 @@ class SampleCheckout
      */
     public function place(Request $request, array $input): SampleOrder
     {
+        $checkoutToken = (string) ($input['checkout_token'] ?? '');
+        if ($checkoutToken !== '') {
+            $existing = SampleOrder::query()->where('checkout_token', $checkoutToken)->first();
+            if ($existing instanceof SampleOrder) {
+                return $existing;
+            }
+        }
+
         SampleDefaults::ensure();
         $cart = $this->carts->cart($request);
         $quote = $this->pricing->quote($cart);
@@ -44,14 +52,6 @@ class SampleCheckout
         $supported = SampleCountry::query()->supported()->where('iso2', $country)->exists();
         if (! $supported) {
             throw ValidationException::withMessages(['country' => 'Sample shipping is not available for the selected country.']);
-        }
-
-        $checkoutToken = (string) ($input['checkout_token'] ?? '');
-        if ($checkoutToken !== '') {
-            $existing = SampleOrder::query()->where('checkout_token', $checkoutToken)->first();
-            if ($existing instanceof SampleOrder) {
-                return $existing;
-            }
         }
 
         return DB::transaction(function () use ($cart, $quote, $input, $country, $checkoutToken): SampleOrder {
@@ -127,20 +127,26 @@ class SampleCheckout
         if ($order->payment_status === SamplePaymentStatus::Paid) {
             throw ValidationException::withMessages(['payment' => 'This sample order is already paid.']);
         }
+        if (! $order->acceptsPayment()) {
+            throw ValidationException::withMessages(['payment' => 'This sample order is closed and cannot be paid.']);
+        }
         if (! $this->razorpay->isConfigured()) {
             throw ValidationException::withMessages(['payment' => 'Sample payment is not configured. Add Razorpay test keys before collecting payment.']);
         }
 
-        $razorpayOrder = $this->razorpay->createOrder($order->reference, (float) $order->total, $order->currency);
-        $order->forceFill(['razorpay_order_id' => $razorpayOrder['id']])->save();
-        SamplePaymentAttempt::query()->create([
-            'sample_order_id' => $order->id,
-            'status' => 'created',
-            'amount' => $order->total,
-            'currency' => $order->currency,
-            'razorpay_order_id' => $razorpayOrder['id'],
-            'payload' => $razorpayOrder,
-        ]);
+        $razorpayOrder = $this->openRazorpayOrder($order);
+        if ($razorpayOrder === null) {
+            $razorpayOrder = $this->razorpay->createOrder($order->reference, (float) $order->total, $order->currency);
+            SamplePaymentAttempt::query()->create([
+                'sample_order_id' => $order->id,
+                'status' => 'created',
+                'amount' => $order->total,
+                'currency' => $order->currency,
+                'razorpay_order_id' => $razorpayOrder['id'],
+                'payload' => $razorpayOrder,
+            ]);
+            $order->forceFill(['razorpay_order_id' => $razorpayOrder['id']])->save();
+        }
 
         return [
             'key' => $this->razorpay->key(),
@@ -163,7 +169,7 @@ class SampleCheckout
         if ($order->payment_status === SamplePaymentStatus::Paid) {
             return $order;
         }
-        if ($order->razorpay_order_id !== $razorpayOrderId) {
+        if (! $this->ownsRazorpayOrder($order, $razorpayOrderId)) {
             throw ValidationException::withMessages(['payment' => 'The payment order does not match this sample order.']);
         }
         if (! $this->razorpay->verifyPaymentSignature($razorpayOrderId, $paymentId, $signature)) {
@@ -184,7 +190,7 @@ class SampleCheckout
             throw ValidationException::withMessages(['payment' => 'Payment was not completed. You can try again.']);
         }
 
-        return $this->markPaid($order, $paymentId, $signature, $payment);
+        return $this->markPaid($order, $razorpayOrderId, $paymentId, $signature, $payment);
     }
 
     /**
@@ -199,7 +205,10 @@ class SampleCheckout
         }
 
         $razorpayOrderId = (string) ($payment['order_id'] ?? '');
-        $order = SampleOrder::query()->where('razorpay_order_id', $razorpayOrderId)->first();
+        $order = $razorpayOrderId === '' ? null : SampleOrder::query()
+            ->where('razorpay_order_id', $razorpayOrderId)
+            ->orWhereHas('paymentAttempts', fn ($query) => $query->where('razorpay_order_id', $razorpayOrderId))
+            ->first();
         if (! $order instanceof SampleOrder) {
             return;
         }
@@ -210,7 +219,7 @@ class SampleCheckout
             if ($currency !== strtoupper((string) $order->currency) || abs($amount - (float) $order->total) > 0.009) {
                 return;
             }
-            $this->markPaid($order, (string) ($payment['id'] ?? ''), null, $payment);
+            $this->markPaid($order, $razorpayOrderId, (string) ($payment['id'] ?? ''), null, $payment);
         }
 
         if ($event === 'payment.failed') {
@@ -219,61 +228,117 @@ class SampleCheckout
     }
 
     /**
-     * @param  array<string, mixed>  $payment
+     * The unpaid Razorpay order already opened for this total, so reloading the page does not replace it.
+     *
+     * @return array{id: string, amount: int, currency: string}|null
      */
-    private function markPaid(SampleOrder $order, string $paymentId, ?string $signature, array $payment): SampleOrder
+    private function openRazorpayOrder(SampleOrder $order): ?array
     {
-        if ($order->payment_status === SamplePaymentStatus::Paid) {
-            return $order;
+        $attempt = $order->paymentAttempts()
+            ->where('status', 'created')
+            ->where('currency', $order->currency)
+            ->whereNotNull('razorpay_order_id')
+            ->latest('id')
+            ->first();
+        if (! $attempt instanceof SamplePaymentAttempt || (float) $attempt->amount !== (float) $order->total) {
+            return null;
         }
 
-        $order->forceFill([
-            'status' => SampleOrderStatus::Paid,
-            'payment_status' => SamplePaymentStatus::Paid,
-            'razorpay_payment_id' => $paymentId,
-            'paid_at' => now(),
-        ])->save();
+        return [
+            'id' => (string) $attempt->razorpay_order_id,
+            'amount' => (int) ($attempt->payload['amount'] ?? round((float) $attempt->amount * 100)),
+            'currency' => $attempt->currency,
+        ];
+    }
 
-        SamplePaymentAttempt::query()
-            ->where('sample_order_id', $order->id)
-            ->where('razorpay_order_id', $order->razorpay_order_id)
-            ->latest('id')
-            ->first()
-            ?->forceFill([
-                'status' => 'paid',
+    private function ownsRazorpayOrder(SampleOrder $order, string $razorpayOrderId): bool
+    {
+        return $order->razorpay_order_id === $razorpayOrderId
+            || $order->paymentAttempts()->where('razorpay_order_id', $razorpayOrderId)->exists();
+    }
+
+    /**
+     * Record a verified payment once. The browser and the webhook can both report the same payment.
+     *
+     * @param  array<string, mixed>  $payment
+     */
+    private function markPaid(SampleOrder $order, string $razorpayOrderId, string $paymentId, ?string $signature, array $payment): SampleOrder
+    {
+        $newlyPaid = DB::transaction(function () use ($order, $razorpayOrderId, $paymentId, $signature, $payment): bool {
+            $locked = SampleOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->razorpay_payment_id === $paymentId) {
+                return false;
+            }
+
+            if (in_array($locked->payment_status, [SamplePaymentStatus::Paid, SamplePaymentStatus::Refunded], true)) {
+                $this->recordOnce($locked, 'Another payment ('.$paymentId.') arrived for this order. Check Razorpay and refund it if needed.');
+
+                return false;
+            }
+
+            $cancelled = $locked->status === SampleOrderStatus::Cancelled;
+            $locked->forceFill([
+                'status' => $cancelled ? SampleOrderStatus::Cancelled : SampleOrderStatus::Paid,
+                'payment_status' => SamplePaymentStatus::Paid,
+                'razorpay_order_id' => $razorpayOrderId,
                 'razorpay_payment_id' => $paymentId,
-                'razorpay_signature' => $signature,
-                'payload' => $payment,
-                'verified_at' => now(),
+                'paid_at' => now(),
             ])->save();
 
-        SampleOrderEvent::query()->create([
-            'sample_order_id' => $order->id,
-            'status' => SampleOrderStatus::Paid->value,
-            'note' => 'Payment verified.',
-        ]);
+            $locked->paymentAttempts()
+                ->where('razorpay_order_id', $razorpayOrderId)
+                ->latest('id')
+                ->first()
+                ?->forceFill([
+                    'status' => 'paid',
+                    'razorpay_payment_id' => $paymentId,
+                    'razorpay_signature' => $signature,
+                    'payload' => $payment,
+                    'verified_at' => now(),
+                ])->save();
 
-        $this->notifyPaid($order->fresh(['items']));
+            $this->recordOnce($locked, $cancelled
+                ? 'Payment arrived after this order was cancelled. Refund it in Razorpay or reopen the order.'
+                : 'Payment verified.');
 
-        return $order->fresh(['items']);
+            return ! $cancelled;
+        });
+
+        $fresh = $order->fresh(['items']);
+        if ($newlyPaid) {
+            $this->notifyPaid($fresh);
+        }
+
+        return $fresh;
     }
 
     private function markFailed(SampleOrder $order, string $note): void
     {
-        if ($order->payment_status === SamplePaymentStatus::Paid) {
-            return;
-        }
+        DB::transaction(function () use ($order, $note): void {
+            $locked = SampleOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->acceptsPayment()) {
+                return;
+            }
 
-        $order->forceFill([
-            'status' => SampleOrderStatus::PaymentFailed,
-            'payment_status' => SamplePaymentStatus::Failed,
-        ])->save();
+            $locked->forceFill([
+                'status' => SampleOrderStatus::PaymentFailed,
+                'payment_status' => SamplePaymentStatus::Failed,
+            ])->save();
 
-        SampleOrderEvent::query()->create([
-            'sample_order_id' => $order->id,
-            'status' => SampleOrderStatus::PaymentFailed->value,
-            'note' => $note,
-        ]);
+            SampleOrderEvent::query()->create([
+                'sample_order_id' => $locked->id,
+                'status' => SampleOrderStatus::PaymentFailed->value,
+                'note' => $note,
+            ]);
+        });
+    }
+
+    private function recordOnce(SampleOrder $order, string $note): void
+    {
+        SampleOrderEvent::query()->firstOrCreate(
+            ['sample_order_id' => $order->id, 'note' => $note],
+            ['status' => $order->status->value],
+        );
     }
 
     private function notifyPaid(SampleOrder $order): void
@@ -283,11 +348,12 @@ class SampleCheckout
                 return;
             }
 
-            try {
-                Mail::to($order->email)->send(new SampleOrderPaid($order, false));
-                Mail::to((string) config('mail.enquiry_address'))->send(new SampleOrderPaid($order, true));
-            } catch (Throwable $exception) {
-                report($exception);
+            foreach ([(string) config('mail.enquiry_address') => true, $order->email => false] as $address => $forAdmin) {
+                try {
+                    Mail::to($address)->send(new SampleOrderPaid($order, $forAdmin));
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
             }
         });
     }

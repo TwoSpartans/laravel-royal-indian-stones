@@ -148,6 +148,7 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
 
 Route::get('/', HomeController::class)->name('home');
 Route::get('/products', CatalogueController::class)->name('catalogue');
+Route::get('/catalogue/products.json', [CatalogueController::class, 'data'])->middleware('cache.headers:public;max_age=60;etag')->name('catalogue.data');
 Route::get('/e-catalogue', [ECatalogueController::class, '__invoke'])->name('e-catalogue');
 Route::get('/e-catalogue/preview/{catalogue:slug}', [ECatalogueController::class, 'preview'])->name('e-catalogue.preview');
 Route::get('/contact', ContactController::class)->name('contact');

@@ -13,10 +13,10 @@
     <div class="container sample-checkout-layout">
       <div class="quote-form">
         <h2>Payment</h2>
-        @if(!$paymentsConfigured)
-          <p class="sample-note">Payment is unavailable because Razorpay test keys are not configured. No charge has been made.</p>
-        @elseif($paymentError)
+        @if($paymentError)
           <p class="form-status is-error">{{ $paymentError }}</p>
+        @elseif(!$paymentsConfigured)
+          <p class="sample-note">Payment is unavailable because Razorpay test keys are not configured. No charge has been made.</p>
         @else
           <p class="sample-pay-amount">Amount due <strong>${{ number_format((float) $order->total, 2) }} USD</strong></p>
           <button type="button" class="ris-button sample-summary-cta" id="razorpay_pay" data-payment='@json($payment)'>Pay with Razorpay</button>

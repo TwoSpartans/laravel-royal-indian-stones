@@ -101,7 +101,7 @@
     const params = new URLSearchParams(location.search), productId = params.get('product'), project = params.get('project');
     if(project && project.length <= 180) document.getElementById('subject').value='Project enquiry: '+project;
     if(productId && /^[a-z0-9-]+$/i.test(productId)) {
-      fetch('assets/data/products.json').then(r=>{if(!r.ok)throw new Error('Catalogue unavailable');return r.json();}).then(products=>{
+      fetch('/catalogue/products.json').then(r=>{if(!r.ok)throw new Error('Catalogue unavailable');return r.json();}).then(products=>{
         const product=products.find(p=>p.id===productId);if(!product)return;
         for(const [id,value] of [['product',product.name],['subject','Quotation: '+product.name]]) {document.getElementById(id).value=value;document.getElementById(id).defaultValue=value;}
         document.getElementById('selected_product_name').textContent=product.name;document.getElementById('selected_product_link').href=product.url;document.getElementById('selected_product').hidden=false;document.body.dataset.enquiryProduct=product.id;

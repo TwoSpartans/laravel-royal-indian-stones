@@ -65,6 +65,7 @@
             <div><label for="postal_code">Postal code *</label><input id="postal_code" name="postal_code" value="{{ old('postal_code') }}" required maxlength="20" autocomplete="postal-code"></div>
           </div>
         </fieldset>
+        <input type="hidden" name="billing_same_as_shipping" value="0">
         <label class="sample-check"><input type="checkbox" name="billing_same_as_shipping" value="1" @checked(old('billing_same_as_shipping', true))> Billing address is the same as shipping</label>
         <fieldset class="sample-fieldset" data-billing-fields>
           <legend>Billing address</legend>

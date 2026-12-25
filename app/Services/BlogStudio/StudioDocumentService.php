@@ -91,6 +91,12 @@ class StudioDocumentService
                 'image' => $source->image,
                 'categoryId' => $source->post_category_id,
             ]);
+            if (! $post->isStudio()) {
+                $post->classic_body_backup = trim((string) $post->classic_body_backup) === ''
+                    ? (string) $post->body
+                    : $post->classic_body_backup;
+                $post->content_source = 'studio';
+            }
             $post->body_document = $document;
             $post->status = 'published';
             $post->is_published = true;
@@ -112,6 +118,11 @@ class StudioDocumentService
     public function schedule(Post $post, string $when): array
     {
         $this->guardStudio($post);
+        if ($post->isLive()) {
+            throw ValidationException::withMessages([
+                'schedule' => 'This article is already live. Publish the changes instead of scheduling them.',
+            ]);
+        }
         $report = $this->quality->check($this->editingPost($post), $this->editingDocument($post));
         if ($report['blocked'] > 0) {
             throw ValidationException::withMessages([
@@ -130,6 +141,10 @@ class StudioDocumentService
 
     public function cancelSchedule(Post $post): void
     {
+        if (! in_array((string) $post->status, ['scheduled', 'schedule_failed'], true)) {
+            return;
+        }
+
         $post->status = 'draft';
         $post->scheduled_for = null;
         $post->is_published = false;
@@ -160,6 +175,33 @@ class StudioDocumentService
             });
 
         return $count;
+    }
+
+    /**
+     * Prepare a classic article for editing. A live article gets a private draft, so its public page
+     * stays the same until somebody publishes the draft.
+     */
+    public function openClassic(Post $post): void
+    {
+        if (! $post->isLive()) {
+            $this->migrateClassic($post);
+
+            return;
+        }
+        if ($post->draft()->exists()) {
+            return;
+        }
+
+        DB::transaction(function () use ($post): void {
+            $checked = $this->validator->validate($this->converter->convert($post, null)['document']);
+            if (! $checked['valid']) {
+                throw ValidationException::withMessages([
+                    'document' => $checked['errors'],
+                ]);
+            }
+            $this->converter->registerCover($post);
+            $this->writeDraft($post, $checked['document'], []);
+        });
     }
 
     /**
@@ -627,7 +669,7 @@ class StudioDocumentService
 
     private function guardStudio(Post $post): void
     {
-        if (! $post->isStudio()) {
+        if (! $post->isStudio() && ! ($post->isLive() && $post->draft()->exists())) {
             throw ValidationException::withMessages([
                 'content_source' => 'Convert this classic article before saving it in Studio.',
             ]);

@@ -263,7 +263,7 @@
     }
   });
 
-  const billingToggle = document.querySelector('[name="billing_same_as_shipping"]');
+  const billingToggle = document.querySelector('input[type="checkbox"][name="billing_same_as_shipping"]');
   const billingFields = document.querySelector('[data-billing-fields]');
   function syncBilling() {
     if (!billingToggle || !billingFields) return;

@@ -30,6 +30,7 @@
     <div class="col-md-3"><label class="form-label" for="weight_base_kg">Included kg override</label><input class="form-control" id="weight_base_kg" name="weight_base_kg" value="{{ old('weight_base_kg', $config->weight_base_kg) }}"></div>
     <div class="col-md-3"><label class="form-label" for="weight_base_price">Base price override</label><input class="form-control" id="weight_base_price" name="weight_base_price" value="{{ old('weight_base_price', $config->weight_base_price) }}"></div>
     <div class="col-md-3"><label class="form-label" for="weight_additional_price_per_kg">Price per extra kg</label><input class="form-control" id="weight_additional_price_per_kg" name="weight_additional_price_per_kg" value="{{ old('weight_additional_price_per_kg', $config->weight_additional_price_per_kg) }}"></div>
+    <div class="col-md-3"><label class="form-label" for="weight_increment_kg">Weight step (kg)</label><input class="form-control" id="weight_increment_kg" name="weight_increment_kg" value="{{ old('weight_increment_kg', $config->weight_increment_kg) }}"></div>
     <div class="col-md-3"><label class="form-label" for="weight_max_kg">Max kg override</label><input class="form-control" id="weight_max_kg" name="weight_max_kg" value="{{ old('weight_max_kg', $config->weight_max_kg) }}"></div>
   </div>
   <button class="btn btn-dark mt-3" type="submit">Save product configuration</button>

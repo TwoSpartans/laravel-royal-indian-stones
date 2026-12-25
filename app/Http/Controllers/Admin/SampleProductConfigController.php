@@ -87,7 +87,7 @@ class SampleProductConfigController extends Controller
                 'weight_base_kg' => $data['weight_base_kg'] ?? null,
                 'weight_base_price' => $data['weight_base_price'] ?? null,
                 'weight_additional_price_per_kg' => $data['weight_additional_price_per_kg'] ?? null,
-                'weight_increment_kg' => $data['weight_increment_kg'] ?? null,
+                'weight_increment_kg' => array_key_exists('weight_increment_kg', $data) ? $data['weight_increment_kg'] : $existing?->weight_increment_kg,
                 'weight_max_kg' => $data['weight_max_kg'] ?? null,
             ],
         );

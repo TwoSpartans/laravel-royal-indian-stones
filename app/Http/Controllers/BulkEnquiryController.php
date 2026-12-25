@@ -87,11 +87,15 @@ class BulkEnquiryController extends Controller
                 return;
             }
 
-            try {
-                Mail::to($enquiry->email)->send(new EnquiryBuyerReceived($enquiry));
-                Mail::to((string) config('mail.enquiry_address'))->send(new EnquiryAdminReceived($enquiry));
-            } catch (Throwable $exception) {
-                report($exception);
+            foreach ([
+                [(string) config('mail.enquiry_address'), new EnquiryAdminReceived($enquiry)],
+                [$enquiry->email, new EnquiryBuyerReceived($enquiry)],
+            ] as [$address, $message]) {
+                try {
+                    Mail::to($address)->send($message);
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
             }
         });
 

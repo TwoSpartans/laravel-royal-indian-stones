@@ -364,6 +364,39 @@ class BlogStudioTest extends TestCase
         $this->assertSame('bold', $post->body_document['content'][0]['content'][0]['marks'][0]['type']);
     }
 
+    public function test_saving_keeps_the_spaces_around_bold_text_and_links(): void
+    {
+        $admin = User::factory()->create();
+        $post = Post::query()->create([
+            'slug' => 'spaced-words',
+            'title' => 'Spaced words',
+            'summary' => '',
+            'body' => '',
+            'content_source' => 'studio',
+            'status' => 'draft',
+            'is_published' => false,
+            'lock_version' => 1,
+        ]);
+
+        $this->actingAs($admin)->putJson(route('admin.posts.studio.save', $post), [
+            'baseVersion' => 1,
+            'schemaVersion' => 1,
+            'content' => ['type' => 'doc', 'schemaVersion' => 1, 'content' => [[
+                'type' => 'paragraph',
+                'content' => [
+                    ['type' => 'text', 'text' => '  Use '],
+                    ['type' => 'text', 'text' => 'honed', 'marks' => [['type' => 'bold']]],
+                    ['type' => 'text', 'text' => ' '],
+                    ['type' => 'text', 'text' => 'sandstone', 'marks' => [['type' => 'link', 'attrs' => ['href' => '/sandstone']]]],
+                    ['type' => 'text', 'text' => ' indoors. '],
+                ],
+            ]]],
+        ])->assertOk();
+
+        $words = array_column($post->fresh()->body_document['content'][0]['content'], 'text');
+        $this->assertSame('Use honed sandstone indoors.', implode('', $words));
+    }
+
     public function test_a_photograph_added_to_a_section_is_shown_with_its_address(): void
     {
         $admin = User::factory()->create();

@@ -405,7 +405,7 @@ class DocumentValidator
 
                 continue;
             }
-            $text = $this->plain((string) ($child['text'] ?? ''), 5000);
+            $text = mb_substr(strip_tags((string) ($child['text'] ?? '')), 0, 5000);
             if ($text === '') {
                 continue;
             }
@@ -416,7 +416,35 @@ class DocumentValidator
             ];
         }
 
-        return $out;
+        return $this->trimEdges($out);
+    }
+
+    /**
+     * Remove space around a whole block while keeping the spaces between its words, bold text, and links.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @return list<array<string, mixed>>
+     */
+    private function trimEdges(array $nodes): array
+    {
+        while ($nodes !== [] && $nodes[0]['type'] === 'text') {
+            $nodes[0]['text'] = ltrim($nodes[0]['text']);
+            if ($nodes[0]['text'] !== '') {
+                break;
+            }
+            array_shift($nodes);
+        }
+
+        while ($nodes !== [] && $nodes[array_key_last($nodes)]['type'] === 'text') {
+            $last = array_key_last($nodes);
+            $nodes[$last]['text'] = rtrim($nodes[$last]['text']);
+            if ($nodes[$last]['text'] !== '') {
+                break;
+            }
+            array_pop($nodes);
+        }
+
+        return $nodes;
     }
 
     /**

@@ -295,6 +295,33 @@ class AdminProductEditorTest extends TestCase
             ->assertDontSee('Hidden Basalt');
     }
 
+    public function test_a_photo_used_as_a_category_cover_is_kept_when_the_stone_drops_it(): void
+    {
+        $admin = User::factory()->create();
+        $product = $this->stone();
+        $path = 'assets/img/products/sandstone/category-cover-stone.jpg';
+        File::ensureDirectoryExists(public_path('assets/img/products/sandstone'));
+        File::put(public_path($path), 'cover-photo');
+
+        try {
+            $image = $product->images()->create(['path' => $path, 'alt' => 'Cover', 'position' => 0]);
+            $product->category->update(['image' => $path]);
+
+            $this->actingAs($admin)->put('/admin/products/'.$product->id, [
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'category_id' => $product->category_id,
+                'is_published' => '1',
+                'remove_images' => [$image->id],
+            ])->assertRedirect();
+
+            $this->assertModelMissing($image);
+            $this->assertFileExists(public_path($path));
+        } finally {
+            File::delete(public_path($path));
+        }
+    }
+
     public function test_a_shared_photo_file_is_kept_when_one_stone_drops_it(): void
     {
         $admin = User::factory()->create();

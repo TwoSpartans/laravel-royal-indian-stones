@@ -78,6 +78,45 @@ class SampleOrder extends Model
         return $this->hasMany(SampleOrderEvent::class)->latest();
     }
 
+    /**
+     * Cancelled, refunded, and paid orders do not take another payment.
+     */
+    public function acceptsPayment(): bool
+    {
+        return $this->status !== SampleOrderStatus::Cancelled
+            && in_array($this->payment_status, [SamplePaymentStatus::Pending, SamplePaymentStatus::Failed], true);
+    }
+
+    /**
+     * The payment states an administrator can choose. Only Razorpay marks an order paid.
+     *
+     * @return list<SamplePaymentStatus>
+     */
+    public function paymentStatusChoices(): array
+    {
+        return match ($this->payment_status) {
+            SamplePaymentStatus::Paid => [SamplePaymentStatus::Paid, SamplePaymentStatus::Refunded],
+            SamplePaymentStatus::Refunded => [SamplePaymentStatus::Refunded],
+            default => [SamplePaymentStatus::Pending, SamplePaymentStatus::Failed],
+        };
+    }
+
+    /**
+     * @return list<SampleOrderStatus>
+     */
+    public function statusChoices(): array
+    {
+        $unpaid = [SampleOrderStatus::PendingPayment, SampleOrderStatus::PaymentFailed];
+        $hidden = in_array($this->payment_status, [SamplePaymentStatus::Paid, SamplePaymentStatus::Refunded], true)
+            ? $unpaid
+            : [SampleOrderStatus::Paid];
+
+        return array_values(array_filter(
+            SampleOrderStatus::cases(),
+            fn (SampleOrderStatus $status): bool => $status === $this->status || ! in_array($status, $hidden, true),
+        ));
+    }
+
     public function getRouteKeyName(): string
     {
         return 'reference';
