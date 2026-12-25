@@ -104,7 +104,7 @@ img{max-width:100%;height:auto}picture img{object-fit:cover}button,input,select,
 @media(min-width:1400px){#footer .footer-contact h4{font-size:34px}}
 @media(min-width:992px){#footer .footer-top .row{display:grid;grid-template-columns:max-content minmax(0,.8fr) minmax(0,1.05fr) minmax(0,1.2fr);column-gap:36px;margin-right:0;margin-left:0}#footer .footer-top .row>[class*=col-]{width:auto;max-width:none;padding-right:0;padding-left:0}}
 #footer .footer-contact p,#footer .footer-newsletter p{font-family:"Open Sans",sans-serif;font-size:14px;line-height:24px;color:#b4aca8}
-#footer .footer-contact .footer-brand{max-width:42ch;margin-bottom:12px}
+#footer .footer-top .footer-contact .footer-brand{max-width:42ch;margin-bottom:12px}
 #footer a{color:#b4aca8}
 #footer .footer-newsletter p a{text-decoration:underline}
 #footer .footer-links ul a:hover,#footer .footer-email:hover{color:#fd6f41;text-decoration:none}
