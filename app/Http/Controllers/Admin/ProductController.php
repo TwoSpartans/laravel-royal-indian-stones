@@ -10,6 +10,8 @@ use App\Models\ProductSpec;
 use App\Services\CatalogueIndex;
 use App\Support\ResponsivePicture;
 use App\Support\ServedUpload;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -21,11 +23,15 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    private const INDEX_PER_PAGE = 20;
+    private const PAGE_SIZES = [20, 50, 100];
+
+    private const SORTS = ['name', '-name', 'material', '-material', 'updated', '-updated'];
+
+    private const LIST_PARAMETERS = ['q', 'category', 'shown', 'sort', 'per_page', 'page'];
 
     public function __construct(private ResponsivePicture $pictures, private ServedUpload $uploads) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $search = trim($request->string('q')->toString());
         $categoryId = $request->integer('category');
@@ -33,23 +39,79 @@ class ProductController extends Controller
         if (! in_array($visibility, ['shown', 'hidden'], true)) {
             $visibility = '';
         }
-        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+        $sort = $request->string('sort')->toString();
+        if (! in_array($sort, self::SORTS, true)) {
+            $sort = self::SORTS[0];
+        }
+        $perPage = $request->integer('per_page');
+        if (! in_array($perPage, self::PAGE_SIZES, true)) {
+            $perPage = self::PAGE_SIZES[0];
+        }
+
+        $matches = $this->matchingStones($search, $categoryId);
+        $shownCount = (clone $matches)->where('is_published', true)->count();
+        $hiddenCount = (clone $matches)->where('is_published', false)->count();
+
+        $products = $this->sorted($matches, $sort)
+            ->with(['category', 'images'])
+            ->when($visibility !== '', fn (Builder $query) => $query->where('is_published', $visibility === 'shown'))
+            ->paginate($perPage)
+            ->withQueryString();
+
+        if ($products->isEmpty() && $products->currentPage() > 1) {
+            return redirect()->to($products->url($products->lastPage()));
+        }
 
         return view('admin.products.index', [
-            'products' => Product::query()
-                ->with(['category', 'images'])
-                ->when($search !== '', fn ($query) => $query->where('name', 'like', $like))
-                ->when($categoryId > 0, fn ($query) => $query->where('category_id', $categoryId))
-                ->when($visibility === 'shown', fn ($query) => $query->where('is_published', true))
-                ->when($visibility === 'hidden', fn ($query) => $query->where('is_published', false))
-                ->orderBy('name')
-                ->paginate(self::INDEX_PER_PAGE)
-                ->withQueryString(),
+            'products' => $products,
             'categories' => Category::query()->orderBy('name')->get(),
             'search' => $search,
             'categoryId' => $categoryId,
             'visibility' => $visibility,
+            'sort' => $sort,
+            'perPage' => $perPage,
+            'pageSizes' => self::PAGE_SIZES,
+            'tabCounts' => ['' => $shownCount + $hiddenCount, 'shown' => $shownCount, 'hidden' => $hiddenCount],
+            'listParameters' => $request->only(self::LIST_PARAMETERS),
         ]);
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['show', 'hide', 'move', 'delete'])],
+            'products' => ['required', 'array', 'max:'.max(self::PAGE_SIZES)],
+            'products.*' => ['integer'],
+            'category_id' => ['nullable', 'required_if:action,move', 'integer', 'exists:categories,id'],
+        ], [
+            'products.required' => 'Select at least one stone first.',
+            'category_id.required_if' => 'Choose the material to move the stones to.',
+        ]);
+
+        $products = Product::query()->whereKey($data['products'])->get();
+
+        if ($data['action'] === 'delete') {
+            $this->deleteStones($products);
+        } else {
+            $changes = match ($data['action']) {
+                'show' => ['is_published' => true],
+                'hide' => ['is_published' => false],
+                'move' => ['category_id' => (int) $data['category_id']],
+            };
+            DB::transaction(function () use ($products, $changes): void {
+                $products->each(fn (Product $product) => $product->update($changes));
+                CatalogueIndex::write();
+            });
+        }
+
+        $stones = $products->count() === 1 ? '1 stone' : $products->count().' stones';
+
+        return $this->backToList($request)->with('status', match ($data['action']) {
+            'show' => $stones.' shown on the website.',
+            'hide' => $stones.' hidden from the website.',
+            'move' => $stones.' moved to '.Category::query()->whereKey($data['category_id'])->value('name').'.',
+            'delete' => $stones.' deleted.',
+        });
     }
 
     public function create(): View
@@ -84,22 +146,11 @@ class ProductController extends Controller
         return redirect()->route('admin.products.edit', $product)->with('status', 'Product updated.');
     }
 
-    public function destroy(Product $product): RedirectResponse
+    public function destroy(Request $request, Product $product): RedirectResponse
     {
-        $paths = $product->images()->pluck('path')->filter(fn ($path) => is_string($path) && $path !== '')->unique()->values()->all();
-        $product->delete();
+        $this->deleteStones(new Collection([$product]));
 
-        foreach ($paths as $path) {
-            if (ProductImage::query()->where('path', $path)->exists() || Category::query()->where('image', $path)->exists()) {
-                continue;
-            }
-
-            $this->uploads->delete($path);
-        }
-
-        CatalogueIndex::write();
-
-        return redirect()->route('admin.products.index')->with('status', 'Stone deleted.');
+        return $this->backToList($request)->with('status', 'Stone deleted.');
     }
 
     public function duplicate(Product $product): RedirectResponse
@@ -140,6 +191,60 @@ class ProductController extends Controller
         return redirect()
             ->route('admin.products.edit', $copy)
             ->with('status', 'A hidden copy was created. The original stone was not changed.');
+    }
+
+    /**
+     * @return Builder<Product>
+     */
+    private function matchingStones(string $search, int $categoryId): Builder
+    {
+        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+
+        return Product::query()
+            ->when($search !== '', fn (Builder $query) => $query->whereAny(['name', 'color'], 'like', $like))
+            ->when($categoryId > 0, fn (Builder $query) => $query->where('category_id', $categoryId));
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    private function sorted(Builder $query, string $sort): Builder
+    {
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+
+        return match (ltrim($sort, '-')) {
+            'material' => $query
+                ->orderBy(Category::query()->select('name')->whereColumn('categories.id', 'products.category_id'), $direction)
+                ->orderBy('name'),
+            'updated' => $query->orderBy('updated_at', $direction)->orderBy('name'),
+            default => $query->orderBy('name', $direction)->orderBy('id'),
+        };
+    }
+
+    private function backToList(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.products.index', array_intersect_key($request->query(), array_flip(self::LIST_PARAMETERS)));
+    }
+
+    /**
+     * Delete stones, then remove the photographs nothing else uses.
+     *
+     * @param  Collection<int, Product>  $products
+     */
+    private function deleteStones(Collection $products): void
+    {
+        $paths = ProductImage::query()->whereIn('product_id', $products->modelKeys())->pluck('path')
+            ->filter(fn ($path): bool => is_string($path) && $path !== '')
+            ->unique();
+
+        DB::transaction(function () use ($products): void {
+            $products->each(fn (Product $product) => $product->delete());
+            CatalogueIndex::write();
+        });
+
+        $paths->reject(fn (string $path): bool => ProductImage::query()->where('path', $path)->exists() || Category::query()->where('image', $path)->exists())
+            ->each(fn (string $path) => $this->uploads->delete($path));
     }
 
     private function formView(Product $product): View

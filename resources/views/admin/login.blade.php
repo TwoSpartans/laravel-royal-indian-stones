@@ -1,42 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Royal Indian Stones | Login</title>
-<link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
-<link href="{{ asset('assets/vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
-<link href="{{ asset('assets/css/admin.css') }}" rel="stylesheet">
+<x-admin.head title="Sign in" />
 </head>
-<body class="d-flex flex-column min-vh-100">
-<header class="container text-center my-4">
-  <h1 class="brand-wordmark m-0"><a href="{{ url('/') }}">Royal Indian Stones</a></h1>
-</header>
-<main class="container flex-grow-1 d-flex justify-content-center align-items-center">
-  <div class="col-12 col-sm-8 col-md-6 col-lg-5 login-box shadow-sm">
-    <h2 class="text-center mb-4">Login</h2>
+<body class="ap">
+<main class="ap-login">
+  <div class="ap-login-form">
+    <a href="{{ route('home') }}"><img src="{{ asset('assets/img/royal-indian-stones-logo.png') }}" width="2500" height="260" alt="Royal Indian Stones website"></a>
+    <h1>Sign in to the admin panel</h1>
     <form method="post" action="{{ route('admin.login.store') }}">
       @csrf
-      <div class="mb-3">
-        <label for="email" class="form-label fw-semibold">Email</label>
-        <input id="email" name="email" type="email" value="{{ old('email') }}" class="form-control text-center" placeholder="Enter email" required autofocus>
-      </div>
-      <div class="mb-3">
-        <label for="password" class="form-label fw-semibold">Password</label>
-        <input id="password" name="password" type="password" class="form-control text-center" placeholder="Enter password" required>
-      </div>
-      <div class="form-check mb-4">
-        <input type="checkbox" class="form-check-input" id="showPassword" onclick="document.getElementById('password').type = this.checked ? 'text' : 'password'">
-        <label class="form-check-label" for="showPassword">Show Password</label>
-      </div>
-      @error('email')<p class="text-danger">{{ $message }}</p>@enderror
-      <div class="d-grid">
-        <button type="submit" class="btn btn-dark text-warning fw-bold"><i class="bi bi-box-arrow-in-right"></i> Log In</button>
-      </div>
+      <x-admin.field label="Email" name="email" id="email">
+        <input class="ap-input" id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="username" required autofocus @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
+      </x-admin.field>
+      <x-admin.field label="Password" name="password" id="password">
+        <div class="ap-password">
+          <input class="ap-input" id="password" name="password" type="password" autocomplete="current-password" required @error('password') aria-invalid="true" aria-describedby="password-error" @enderror>
+          <button type="button" data-show-password aria-controls="password" aria-pressed="false">Show</button>
+        </div>
+      </x-admin.field>
+      <label class="ap-check"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Keep me signed in on this device</label>
+      <button type="submit" class="ap-btn ap-btn-primary">Sign in</button>
     </form>
   </div>
+  <div class="ap-login-photo"><img src="{{ asset('assets/img/slide/slide-3.jpg') }}" alt=""></div>
 </main>
-<footer class="text-center py-3 mt-5"><hr><div>Royal Indian Stones</div></footer>
+<script src="{{ asset('assets/js/admin-panel.js') }}?v=1"></script>
 </body>
 </html>

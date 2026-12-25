@@ -4,11 +4,12 @@
 @section('pageDescription', 'Enquiries sent from the site.')
 
 @section('content')
+@include('admin.partials.inbox-tabs')
 @if($enquiries->isEmpty())
   <div class="alert alert-info text-center">No messages found.</div>
 @endif
 @foreach($enquiries as $enquiry)
-  <div class="card mb-4 shadow-sm">
+  <div class="card mb-4 shadow-sm" id="message-{{ $enquiry->id }}">
     <div class="card-body">
       <div class="row g-4">
         <div class="col-md-4">

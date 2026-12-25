@@ -1,6 +1,7 @@
 @extends('admin.layout')
 @section('pageTitle', $enquiry->reference ?: 'Inquiry')
 @section('content')
+@include('admin.partials.inbox-tabs')
 <div class="card card-body mb-3">
   <p><strong>{{ $enquiry->name }}</strong> · {{ $enquiry->company_name }} · {{ $enquiry->email }} · {{ $enquiry->phone_country_code }} {{ $enquiry->phone }}</p>
   <p>{{ $enquiry->product }} · {{ $enquiry->product_form }} · {{ $enquiry->finish }} · {{ $enquiry->dimensions }} · {{ $enquiry->quantity }} {{ $enquiry->quantity_unit }}</p>

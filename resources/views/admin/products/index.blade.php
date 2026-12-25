@@ -1,138 +1,163 @@
-@extends('admin.layout')
+@php
+  $filtered = $search !== '' || $categoryId > 0 || $visibility !== '';
+  $sortChoices = [
+    'name' => 'Name, A to Z',
+    '-name' => 'Name, Z to A',
+    'material' => 'Material, A to Z',
+    '-material' => 'Material, Z to A',
+    '-updated' => 'Last changed first',
+    'updated' => 'Last changed last',
+  ];
+@endphp
+<x-admin.layout title="Products" description="Every stone in your catalogue. Hidden stones do not appear on the website.">
+  <x-slot:actions>
+    <a class="ap-btn ap-btn-primary" href="{{ route('admin.products.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add product</a>
+  </x-slot:actions>
 
-@section('documentTitle', 'Products')
+  <div class="ap-card">
+    <nav class="ap-tabs" aria-label="Visibility">
+      @foreach(['' => 'All', 'shown' => 'Shown', 'hidden' => 'Hidden'] as $value => $label)
+        <a href="{{ route('admin.products.index', [...$listParameters, 'shown' => $value ?: null, 'page' => null]) }}" @if($visibility === $value) aria-current="page" @endif>
+          {{ $label }} <span>{{ $tabCounts[$value] }}</span>
+        </a>
+      @endforeach
+    </nav>
 
-@push('head')
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-@endpush
+    <form class="ap-filters" method="get" action="{{ route('admin.products.index') }}" role="search" aria-label="Products">
+      @if($visibility !== '')<input type="hidden" name="shown" value="{{ $visibility }}">@endif
+      <x-admin.field class="is-wide" label="Name or colour" name="q" id="product-search">
+        <input class="ap-input" id="product-search" type="search" name="q" value="{{ $search }}" maxlength="100">
+      </x-admin.field>
+      <x-admin.field label="Material" name="category" id="product-material">
+        <select class="ap-select" id="product-material" name="category">
+          <option value="">All materials</option>
+          @foreach($categories as $category)
+            <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>
+          @endforeach
+        </select>
+      </x-admin.field>
+      <x-admin.field class="ap-show-small" label="Sort by" name="sort" id="product-sort">
+        <select class="ap-select" id="product-sort" name="sort">
+          @foreach($sortChoices as $value => $label)
+            <option value="{{ $value }}" @selected($sort === $value)>{{ $label }}</option>
+          @endforeach
+        </select>
+      </x-admin.field>
+      <x-admin.field class="is-narrow" label="Per page" name="per_page" id="product-per-page">
+        <select class="ap-select" id="product-per-page" name="per_page">
+          @foreach($pageSizes as $size)
+            <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }}</option>
+          @endforeach
+        </select>
+      </x-admin.field>
+      <button class="ap-btn" type="submit">Apply</button>
+      @if($filtered)
+        <a class="ap-btn ap-btn-quiet" href="{{ route('admin.products.index') }}">Reset filters</a>
+      @endif
+    </form>
 
-@section('content')
-<div class="home-studio product-catalogue">
-  <nav class="home-path" aria-label="Breadcrumb">
-    <a href="{{ route('admin.dashboard') }}">Admin</a>
-    <span aria-hidden="true">/</span>
-    <span>Catalogue</span>
-    <span aria-hidden="true">/</span>
-    <span aria-current="page">Products</span>
-  </nav>
+    <div class="ap-list-summary">
+      <p>{{ $products->total() }} {{ $products->total() === 1 ? 'stone' : 'stones' }}</p>
+      @if($products->isNotEmpty())
+        <label class="ap-check ap-only-mobile"><input type="checkbox" data-bulk-all> Select all on this page</label>
+      @endif
+    </div>
 
-  <div class="home-studio-top">
-    <div>
-      <p class="home-kicker">Royal Indian Stones / Catalogue</p>
-      <h1>Products</h1>
-      <p class="home-lead">Stones shown in the catalogue. Open a stone to edit one part at a time.</p>
-    </div>
-    <div class="home-studio-actions">
-      <a class="home-btn home-btn-primary" href="{{ route('admin.products.create') }}">
-        <i class="bi bi-plus-lg" aria-hidden="true"></i>
-        Add product
-      </a>
-    </div>
-  </div>
+    @if($products->isEmpty())
+      @if($filtered)
+        <x-admin.empty icon="search" title="No stone matched." text="Try a shorter name, or choose another material." />
+      @else
+        <x-admin.empty icon="box-seam" title="No products yet" text="Add your first stone with its photographs, finishes and details.">
+          <a class="ap-btn ap-btn-primary" href="{{ route('admin.products.create') }}">Add product</a>
+        </x-admin.empty>
+      @endif
+    @else
+      <div class="ap-table-wrap">
+        <table class="ap-table">
+          <caption class="ap-sr">Products</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="is-check"><input type="checkbox" data-bulk-all aria-label="Select all stones on this page"></th>
+              <x-admin.sort key="name" :sort="$sort">Stone</x-admin.sort>
+              <x-admin.sort key="material" :sort="$sort">Material</x-admin.sort>
+              <th scope="col">Visibility</th>
+              <th scope="col" class="is-number">Photos</th>
+              <x-admin.sort key="updated" :sort="$sort" newest-first class="ap-hide-tablet">Last changed</x-admin.sort>
+              <th scope="col"><span class="ap-sr">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($products as $product)
+              @php
+                $cover = $product->catalogueImage();
+                $photoCount = $product->images->count();
+              @endphp
+              <tr>
+                <td class="is-check"><input type="checkbox" name="products[]" value="{{ $product->id }}" form="product-bulk" data-bulk-item aria-label="Select {{ $product->name }}"></td>
+                <td>
+                  <div class="ap-item">
+                    <span class="ap-item-photo">
+                      @if($cover)
+                        <x-picture :src="$cover->path" alt="" sizes="52px" loading="lazy" />
+                      @else
+                        <i class="bi bi-image" aria-hidden="true"></i>
+                      @endif
+                    </span>
+                    <span>
+                      <a class="ap-item-name" href="{{ route('admin.products.edit', $product) }}">{{ $product->name }}</a>
+                      @if($product->color)<span class="ap-item-note">{{ $product->color }}</span>@endif
+                    </span>
+                  </div>
+                </td>
+                <td data-label="Material">{{ $product->category?->name }}</td>
+                <td data-label="Visibility"><x-admin.badge :tone="$product->is_published ? 'good' : null">{{ $product->is_published ? 'Shown' : 'Hidden' }}</x-admin.badge></td>
+                <td data-label="Photos" class="is-number">
+                  @if($photoCount === 0)<x-admin.badge tone="warn">No photo</x-admin.badge>@else{{ $photoCount }}@endif
+                </td>
+                <td data-label="Last changed" class="is-date ap-hide-tablet">{{ $product->updated_at?->timezone('Asia/Kolkata')->format('j M Y') }}</td>
+                <td>
+                  <div class="ap-row-actions">
+                    <a class="ap-icon-btn" href="{{ route('admin.products.edit', $product) }}" aria-label="Edit {{ $product->name }}" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    @if($product->is_published)
+                      <a class="ap-icon-btn" href="{{ route('site.show', $product->slug) }}" target="_blank" rel="noopener" aria-label="View {{ $product->name }} on the website, opens a new tab" title="View on website"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                    @endif
+                    <form method="post" action="{{ route('admin.products.duplicate', $product) }}">
+                      @csrf
+                      <button class="ap-icon-btn" type="submit" aria-label="Duplicate {{ $product->name }}" title="Duplicate"><i class="bi bi-files" aria-hidden="true"></i></button>
+                    </form>
+                    <form method="post" action="{{ route('admin.products.destroy', [$product, ...$listParameters]) }}" data-confirm="Delete {{ $product->name }}?" data-confirm-text="It will leave the catalogue and its page will stop working. Photographs that no other stone uses are removed too. This cannot be undone." data-confirm-action="Delete stone">
+                      @csrf
+                      @method('DELETE')
+                      <button class="ap-icon-btn is-danger" type="submit" aria-label="Delete {{ $product->name }}" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
 
-  <form class="product-catalogue-filter" method="get" action="{{ route('admin.products.index') }}">
-    <div>
-      <label for="product-search">Name</label>
-      <input class="form-control" id="product-search" name="q" value="{{ $search }}" placeholder="Search by name">
-    </div>
-    <div>
-      <label for="product-material">Material</label>
-      <select class="form-select" id="product-material" name="category">
-        <option value="">All materials</option>
-        @foreach($categories as $category)
-          <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>
-        @endforeach
-      </select>
-    </div>
-    <div>
-      <label for="product-visibility">Visibility</label>
-      <select class="form-select" id="product-visibility" name="shown">
-        <option value="" @selected($visibility === '')>All stones</option>
-        <option value="shown" @selected($visibility === 'shown')>Shown</option>
-        <option value="hidden" @selected($visibility === 'hidden')>Hidden</option>
-      </select>
-    </div>
-    <button class="home-btn home-btn-primary" type="submit">Find</button>
-    @if($search !== '' || $categoryId > 0 || $visibility !== '')
-      <a class="home-btn home-btn-ghost" href="{{ route('admin.products.index') }}">Reset filters</a>
+      <form class="ap-bulk" id="product-bulk" method="post" action="{{ route('admin.products.bulk', $listParameters) }}" data-bulk hidden>
+        @csrf
+        <strong aria-live="polite"><span data-bulk-count>0 selected</span></strong>
+        <button class="ap-btn" type="submit" name="action" value="show">Show</button>
+        <button class="ap-btn" type="submit" name="action" value="hide">Hide</button>
+        <span class="ap-bulk-move">
+          <label class="ap-sr" for="bulk-material">Move to material</label>
+          <select class="ap-select" id="bulk-material" name="category_id">
+            <option value="">Move to material</option>
+            @foreach($categories as $category)
+              <option value="{{ $category->id }}">{{ $category->name }}</option>
+            @endforeach
+          </select>
+          <button class="ap-btn" type="submit" name="action" value="move">Move</button>
+        </span>
+        <button class="ap-btn ap-btn-danger" type="submit" name="action" value="delete" data-confirm="Delete the selected stones?" data-confirm-text="Number selected: :count. They will leave the catalogue and their pages will stop working. Photographs that no other stone uses are removed too. This cannot be undone." data-confirm-action="Delete">Delete</button>
+        <button class="ap-btn" type="button" data-bulk-clear>Clear</button>
+      </form>
+
+      {{ $products->links('admin.partials.pagination') }}
     @endif
-  </form>
-
-  <p class="blog-catalogue-count">{{ $products->total() }} {{ $products->total() === 1 ? 'stone' : 'stones' }}</p>
-
-  <div class="home-stone-table-wrap">
-    <table class="home-stone-table product-catalogue-table">
-      <thead>
-        <tr>
-          <th>Stone</th>
-          <th>Material</th>
-          <th>Visibility</th>
-          <th><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @forelse($products as $product)
-          @php $cover = $product->catalogueImage(); @endphp
-          <tr data-product-row data-href="{{ route('admin.products.edit', $product) }}#basics" tabindex="0">
-            <td>
-              <a class="product-catalogue-stone" href="{{ route('admin.products.edit', $product) }}#basics">
-                @if($cover)
-                  <img src="{{ asset($cover->path) }}" alt="">
-                @else
-                  <span class="product-catalogue-missing">No photo</span>
-                @endif
-                <span>{{ $product->name }}</span>
-              </a>
-            </td>
-            <td>{{ $product->category?->name }}</td>
-            <td>
-              <span class="product-visibility {{ $product->is_published ? 'is-shown' : 'is-hidden' }}">{{ $product->is_published ? 'Shown' : 'Hidden' }}</span>
-            </td>
-            <td>
-              <div class="product-catalogue-actions">
-                <a class="product-catalogue-edit" href="{{ route('admin.products.edit', $product) }}#basics" aria-label="Edit {{ $product->name }}">
-                  <i class="bi bi-pencil" aria-hidden="true"></i>
-                </a>
-                <form method="post" action="{{ route('admin.products.destroy', $product) }}" onsubmit="return confirm('Delete this stone? It will leave the catalogue. Photographs that no other stone uses are removed too.');">
-                  @csrf
-                  @method('DELETE')
-                  <button class="product-catalogue-edit" type="submit" aria-label="Delete {{ $product->name }}">
-                    <i class="bi bi-trash" aria-hidden="true"></i>
-                  </button>
-                </form>
-              </div>
-            </td>
-          </tr>
-        @empty
-          <tr>
-            <td colspan="4" class="product-catalogue-empty">No stone matched.</td>
-          </tr>
-        @endforelse
-      </tbody>
-    </table>
   </div>
-
-  <div class="product-catalogue-pages">
-    {{ $products->links('pagination::bootstrap-5') }}
-  </div>
-</div>
-@endsection
-
-@push('scripts')
-<script>
-(function () {
-  document.querySelectorAll('[data-product-row]').forEach(function (row) {
-    row.addEventListener('click', function (event) {
-      if (event.target.closest('a, button')) return;
-      window.location.assign(row.dataset.href);
-    });
-    row.addEventListener('keydown', function (event) {
-      if (event.key !== 'Enter' || event.target.closest('a, button')) return;
-      window.location.assign(row.dataset.href);
-    });
-  });
-})();
-</script>
-@endpush
+</x-admin.layout>

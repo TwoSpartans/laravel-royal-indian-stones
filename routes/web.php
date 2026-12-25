@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\SampleGradeController;
 use App\Http\Controllers\Admin\SampleOrderController as AdminSampleOrderController;
 use App\Http\Controllers\Admin\SampleProductConfigController;
 use App\Http\Controllers\Admin\SampleSettingController;
+use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\SitemapController as AdminSitemapController;
 use App\Http\Controllers\BulkEnquiryController;
 use App\Http\Controllers\CatalogueController;
@@ -49,6 +50,7 @@ Route::middleware([NoindexAdminResponses::class, 'guest'])->group(function () {
 Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', fn () => redirect()->route('admin.dashboard'));
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/search', SearchController::class)->name('search');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/enquiries', [AdminEnquiryController::class, 'index'])->name('enquiries');
     Route::delete('/enquiries/{enquiry}', [AdminEnquiryController::class, 'destroy'])->name('enquiries.destroy');
@@ -117,6 +119,7 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::delete('/catalogues/{catalogue}', [AdminCatalogueController::class, 'destroy'])->name('catalogues.destroy');
     Route::get('/catalogue-pdf', fn () => redirect()->route('admin.catalogues.index'));
     Route::get('/products', [AdminProductController::class, 'index'])->name('products.index');
+    Route::post('/products/bulk', [AdminProductController::class, 'bulk'])->name('products.bulk');
     Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
     Route::post('/products', [AdminProductController::class, 'store'])->name('products.store');
     Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');

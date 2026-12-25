@@ -1,6 +1,7 @@
 @extends('admin.layout')
 @section('pageTitle', 'Bulk and export inquiries')
 @section('content')
+@include('admin.partials.inbox-tabs')
 <form method="get" class="mb-3">
   <select class="form-select" name="status" onchange="this.form.submit()">
     <option value="">All statuses</option>

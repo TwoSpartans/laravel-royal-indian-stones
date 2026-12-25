@@ -2,17 +2,24 @@
 
 namespace App\View\Composers;
 
-use App\Models\Comment;
+use App\Support\AdminNavigation;
 use Illuminate\View\View;
 
 class AdminShellComposer
 {
-    private ?int $pendingCommentCount = null;
+    /**
+     * @var array{inquiries: int, orders: int, comments: int}|null
+     */
+    private ?array $counts = null;
 
     public function compose(View $view): void
     {
-        $this->pendingCommentCount ??= Comment::query()->where('approved', false)->count();
+        $this->counts ??= AdminNavigation::counts();
 
-        $view->with('pendingCommentCount', $this->pendingCommentCount);
+        $view->with([
+            'navGroups' => AdminNavigation::groups(),
+            'navCounts' => $this->counts,
+            'pendingCommentCount' => $this->counts['comments'],
+        ]);
     }
 }
