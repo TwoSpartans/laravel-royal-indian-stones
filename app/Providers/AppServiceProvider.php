@@ -52,6 +52,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('portal-login', function (Request $request): Limit {
+            $signedInId = $request->user()?->getAuthIdentifier();
+            if ($signedInId !== null) {
+                return Limit::perMinute(5)->by('user|'.$signedInId);
+            }
+
             $email = Str::lower($request->string('email')->toString());
 
             return Limit::perMinute(5)->by($email.'|'.$request->ip());

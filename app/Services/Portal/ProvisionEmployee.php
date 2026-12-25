@@ -6,8 +6,6 @@ use App\Enums\EmploymentStatus;
 use App\Enums\PortalRole;
 use App\Mail\PortalInvitationMail;
 use App\Models\EmployeeProfile;
-use App\Models\LeaveBalance;
-use App\Models\LeaveType;
 use App\Models\OnboardingItem;
 use App\Models\PortalInvitation;
 use App\Models\User;
@@ -18,7 +16,7 @@ use Throwable;
 
 class ProvisionEmployee
 {
-    public function __construct(private AuditWriter $audit) {}
+    public function __construct(private AuditWriter $audit, private LeaveBalances $leaveBalances) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -127,20 +125,7 @@ class ProvisionEmployee
 
     public function balances(User $user): void
     {
-        $year = (int) now()->year;
-        LeaveType::query()->where('is_active', true)->each(function (LeaveType $type) use ($user, $year): void {
-            LeaveBalance::query()->firstOrCreate(
-                [
-                    'user_id' => $user->id,
-                    'leave_type_id' => $type->id,
-                    'year' => $year,
-                ],
-                [
-                    'allocated' => $type->is_paid ? $type->annual_allowance : 0,
-                    'used' => 0,
-                ],
-            );
-        });
+        $this->leaveBalances->openCurrentYear($user);
     }
 
     /**

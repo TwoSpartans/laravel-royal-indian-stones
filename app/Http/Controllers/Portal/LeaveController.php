@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Portal;
 
-use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Notifications\PortalStatusNotification;
+use App\Services\Portal\LeaveBalances;
 use App\Services\Portal\LeaveDays;
 use App\Services\Portal\LeaveDecision;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,7 +17,7 @@ use Illuminate\View\View;
 
 class LeaveController extends PortalController
 {
-    public function index(Request $request): View
+    public function index(Request $request, LeaveBalances $balances): View
     {
         $actor = $this->actor($request);
         $people = $actor->canOpenPortalSection('team_leave')
@@ -45,14 +45,14 @@ class LeaveController extends PortalController
 
         return view('portal.leave.index', [
             'requests' => $requests,
-            'balance' => LeaveBalance::query()->with('type')->where('user_id', $actor->id)->where('year', (int) now()->year)->whereHas('type', fn ($query) => $query->where('is_active', true))->first(),
+            'balance' => $balances->current($actor),
             'calendar' => $calendar,
             'month' => $month,
             'status' => $status,
         ]);
     }
 
-    public function store(Request $request, LeaveDays $days): RedirectResponse
+    public function store(Request $request, LeaveDays $days, LeaveBalances $balances): RedirectResponse
     {
         $actor = $this->actor($request);
         abort_unless($actor->recordsOwnAttendance() && $actor->canOpenPortalSection('leave'), 403);
@@ -70,11 +70,7 @@ class LeaveController extends PortalController
         }
 
         if ($type->is_paid) {
-            $balance = LeaveBalance::query()
-                ->where('user_id', $actor->id)
-                ->where('leave_type_id', $type->id)
-                ->where('year', (int) Carbon::parse($data['starts_on'])->year)
-                ->first();
+            $balance = $balances->forYear($actor, $type, (int) Carbon::parse($data['starts_on'])->year);
             if ($balance === null || $balance->remaining() < $count) {
                 return back()->withErrors(['ends_on' => 'The available balance is not enough for this request.'])->withInput();
             }

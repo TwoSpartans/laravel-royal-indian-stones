@@ -14,10 +14,12 @@ class AdminAccount
             return false;
         }
 
-        User::query()->updateOrCreate(
-            ['email' => $email],
-            ['name' => 'Site admin', 'password' => $password]
-        );
+        $user = User::query()->firstOrNew(['email' => $email]);
+        $user->forceFill([
+            'name' => 'Site admin',
+            'password' => $password,
+            'is_site_admin' => true,
+        ])->save();
 
         return true;
     }

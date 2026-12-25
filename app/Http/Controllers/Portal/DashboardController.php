@@ -8,7 +8,6 @@ use App\Models\AccessEvent;
 use App\Models\AttendanceCorrection;
 use App\Models\EmployeeDocument;
 use App\Models\ExpenseClaim;
-use App\Models\LeaveBalance;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
 use App\Models\Payslip;
@@ -18,6 +17,7 @@ use App\Models\User;
 use App\Models\WorkLocation;
 use App\Models\WorkTask;
 use App\Services\Portal\AttendanceBoard;
+use App\Services\Portal\LeaveBalances;
 use App\Support\PortalTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -25,7 +25,7 @@ use Illuminate\View\View;
 
 class DashboardController extends PortalController
 {
-    public function __invoke(Request $request, AttendanceBoard $board): View
+    public function __invoke(Request $request, AttendanceBoard $board, LeaveBalances $balances): View
     {
         $actor = $this->actor($request);
         $actor->load('profile.location', 'profile.shift', 'profile.department');
@@ -165,7 +165,7 @@ class DashboardController extends PortalController
             'approvals' => $approvals,
             'payslipCounts' => $payslips->countBy('status'),
             'tasks' => $tasks,
-            'balance' => $actor->profile ? LeaveBalance::query()->with('type')->where('user_id', $actor->id)->where('year', (int) $today->year)->whereHas('type', fn ($query) => $query->where('is_active', true))->first() : null,
+            'balance' => $actor->profile ? $balances->current($actor) : null,
             'workedHours' => $workedHours,
         ]);
     }
