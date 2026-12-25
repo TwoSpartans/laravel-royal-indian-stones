@@ -10,6 +10,8 @@
       @elseif($category->description)
         <p>{{ $category->description }}</p>
       @endif
+      <p class="category-quote"><a class="ris-button" href="{{ route('contact', ['category' => $category->slug]) }}" data-track="quote_click">{{ $category->quoteLabel() }}</a></p>
+      <x-minimum-order />
       <p><a class="text-link" href="{{ url('/products') }}?material={{ urlencode($category->name) }}">Filter this material in search →</a></p>
     </div>
   </section>
@@ -24,7 +26,7 @@
       @endif
       <p id="product_count">{{ $listing['count'] }} {{ $listing['count'] === 1 ? 'product' : 'products' }}</p>
       @if($listing['count'] === 0)
-        <div class="empty-state"><h2>No products in this category yet</h2><p><a href="{{ route('contact') }}">Ask our team</a> about {{ $category->name }}.</p></div>
+        <div class="empty-state"><h2>No products in this category yet</h2><p><a href="{{ route('contact', ['category' => $category->slug]) }}">Ask our team</a> about {{ $category->name }}.</p></div>
       @else
         @foreach($listing['groups'] as $group)
           @if(!$loop->first)
@@ -53,6 +55,12 @@
             </div>
           </div>
         @endforeach
+        <section class="category-close" aria-labelledby="category-close-title">
+          <h2 id="category-close-title">Found the right stone?</h2>
+          <p>Send us the size, finish, quantity and destination. We will reply with a price.</p>
+          <a class="ris-button" href="{{ route('contact', ['category' => $category->slug]) }}" data-track="quote_click">{{ $category->quoteLabel() }}</a>
+          <x-minimum-order />
+        </section>
       @endif
     </div>
   </section>

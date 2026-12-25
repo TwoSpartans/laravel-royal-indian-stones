@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 #[Fillable(['name', 'slug', 'description', 'introduction', 'image', 'position'])]
 class Category extends Model
@@ -23,6 +24,19 @@ class Category extends Model
     public function sizeGrades(): HasMany
     {
         return $this->hasMany(CategorySizeGrade::class);
+    }
+
+    /**
+     * The words on a quote button, for example "Get a sandstone quote" or "Get a quote for stone chips".
+     */
+    public function quoteLabel(): string
+    {
+        $name = Str::lower($this->name);
+        if (Str::endsWith($name, 's')) {
+            return 'Get a quote for '.$name;
+        }
+
+        return 'Get '.(Str::startsWith($name, ['a', 'e', 'i', 'o', 'u']) ? 'an ' : 'a ').$name.' quote';
     }
 
     public function catalogueSummary(): string
