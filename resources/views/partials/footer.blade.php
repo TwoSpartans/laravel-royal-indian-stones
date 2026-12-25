@@ -4,6 +4,7 @@
       <div class="row">
         <div class="col-lg-5 col-md-6 footer-contact">
           <h4>ROYAL INDIAN EXPORTS</h4>
+          <p class="footer-brand">{{ config('company.brand_statement') }}</p>
           <p>
             Rajpurohit Bhawan <br>
             Plot-17, Golf Course Road, Air Force<br>
