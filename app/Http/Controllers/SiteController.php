@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\CompanySetting;
 use App\Models\Faq;
 use App\Models\Page;
 use App\Models\Post;
@@ -150,7 +151,7 @@ class SiteController extends Controller
             return view('about', [
                 'active' => 'about',
                 'title' => 'About Us | Royal Indian Stones',
-                'description' => config('company.summary'),
+                'description' => CompanySetting::current()->summary,
                 'shareImage' => asset('assets/img/about.jpg'),
             ]);
         }

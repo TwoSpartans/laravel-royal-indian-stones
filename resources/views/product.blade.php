@@ -100,6 +100,7 @@
         @endif
         <div class="product-actions">
           <button type="button" class="ris-button product-quote" data-open-inquiry data-product="{{ $product->slug }}" data-track="quote_click">Request Bulk &amp; Export Quote</button>
+          <x-minimum-order />
           @if($sampleOffered ?? false)
             <a class="ris-button ris-button-secondary product-sample" href="{{ route('samples.index', ['q' => $product->name]) }}" data-rs-open="{{ $product->slug }}" data-product="{{ $product->slug }}" data-track="sample_click">Order a Sample</a>
           @endif
@@ -307,7 +308,7 @@
 @endpush
 
 @push('scripts')
-<script src="{{ asset('assets/js/inquiry.js') }}?v=1" defer></script>
+<script src="{{ asset('assets/js/inquiry.js') }}?v=2" defer></script>
 @if($sampleOffered ?? false)
 <script src="{{ asset('assets/js/samples.js') }}?v=10" defer></script>
 @endif

@@ -783,3 +783,21 @@ a.about-principle:hover{transform:none}
 .ris-button-secondary{background:transparent;color:var(--ris-accent);border-color:var(--ris-accent)}
 .ris-button-secondary:hover,.ris-button-secondary:focus{background:var(--ris-accent);color:#fff}
 @media(max-width:767px){.header-sample-cart{margin-left:0}}
+
+.minimum-order{margin:0 0 16px;font-size:var(--small);color:var(--ris-ink)}
+.minimum-order a,.quote-form>p a,.trade-terms a{color:var(--ris-accent)}
+.category-quote{margin:20px 0 12px}
+.category-close{margin-top:52px;padding:32px;background:var(--ris-paper);border-radius:var(--ris-radius)}
+.category-close h2{margin:0 0 10px}
+.category-close .minimum-order{margin:16px 0 0}
+.quote-form input[type=file]{min-height:0}
+.field-help{margin:6px 0 0;font-size:var(--caption);color:var(--ris-muted)}
+.quote-form .form-status.is-success{padding:16px 18px;border:1px solid currentColor;border-radius:var(--ris-radius);background:#f1f7f2;font-size:var(--body)}
+.trade-terms{margin-top:48px;padding:0;scroll-margin-top:120px}
+.trade-terms h2{margin:0 0 16px;font-size:var(--h2);font-weight:500}
+.trade-terms table{width:100%;border-collapse:collapse}
+.trade-terms tr{border-top:1px solid var(--ris-line)}
+.trade-terms tbody tr:last-child{border-bottom:1px solid var(--ris-line)}
+.trade-terms th,.trade-terms td{padding:13px 16px 13px 0;text-align:left;vertical-align:top;line-height:1.6}
+.trade-terms tbody th{width:15rem;font-size:var(--small);font-weight:600;color:var(--ris-muted)}
+@media(max-width:575px){.trade-terms tbody th,.trade-terms tbody td{display:block;width:auto;padding-right:0}.trade-terms tbody th{padding-bottom:0}.trade-terms tbody td{padding-top:4px}.category-close{padding:24px 20px}}

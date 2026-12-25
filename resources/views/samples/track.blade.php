@@ -59,7 +59,7 @@
         @else
           <h2 id="rs-help-title">Need help?</h2>
         @endif
-        <p>Email <a href="mailto:info@royalindianstones.com">info@royalindianstones.com</a> or call <a href="tel:+918769873114">+91 876 987 3114</a>, and give your order reference.</p>
+        <p>Email <a href="mailto:info@royalindianstones.com">info@royalindianstones.com</a> or call <a href="tel:{{ \App\Models\CompanySetting::current()->phoneNumber() }}">{{ \App\Models\CompanySetting::current()->phone }}</a>, and give your order reference.</p>
       </aside>
     </div>
   </div>

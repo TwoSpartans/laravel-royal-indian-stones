@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\BulkEnquiryController as AdminBulkEnquiryControll
 use App\Http\Controllers\Admin\CatalogueController as AdminCatalogueController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CommentController as AdminCommentController;
+use App\Http\Controllers\Admin\CompanySettingController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\EnquiryController as AdminEnquiryController;
 use App\Http\Controllers\Admin\HomePageController;
@@ -60,6 +61,9 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::get('/enquiries/{enquiry}', [AdminEnquiryController::class, 'show'])->name('enquiries.show');
     Route::put('/enquiries/{enquiry}', [AdminEnquiryController::class, 'update'])->name('enquiries.update');
     Route::delete('/enquiries/{enquiry}', [AdminEnquiryController::class, 'destroy'])->name('enquiries.destroy');
+    Route::get('/enquiries/{enquiry}/attachments/{attachment}', [AdminEnquiryController::class, 'download'])->name('enquiries.attachments.download');
+    Route::get('/company', [CompanySettingController::class, 'edit'])->name('company.edit');
+    Route::put('/company', [CompanySettingController::class, 'update'])->name('company.update');
     Route::get('/sample-settings', [SampleSettingController::class, 'edit'])->name('sample-settings.edit');
     Route::put('/sample-settings', [SampleSettingController::class, 'update'])->name('sample-settings.update');
     Route::get('/sample-products', [SampleProductConfigController::class, 'index'])->name('sample-products.index');

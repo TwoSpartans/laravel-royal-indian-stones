@@ -56,7 +56,7 @@
     @foreach($notes as $note)<p style="{{ $small }}margin:18px 0 0;">{{ $note }}</p>@endforeach
   </td></tr>
   <tr><td style="padding:24px;">
-    <p style="{{ $small }}margin:0;padding-top:18px;border-top:1px solid #e4ddd4;">Questions? Email <a href="mailto:info@royalindianstones.com" style="color:#bd4c2c;">info@royalindianstones.com</a> or call <a href="tel:+918769873114" style="color:#bd4c2c;">+91 876 987 3114</a>, and give your order reference.</p>
+    <p style="{{ $small }}margin:0;padding-top:18px;border-top:1px solid #e4ddd4;">Questions? Email <a href="mailto:info@royalindianstones.com" style="color:#bd4c2c;">info@royalindianstones.com</a> or call <a href="tel:{{ \App\Models\CompanySetting::current()->phoneNumber() }}" style="color:#bd4c2c;">{{ \App\Models\CompanySetting::current()->phone }}</a>, and give your order reference.</p>
   </td></tr>
 </table>
 </td></tr>

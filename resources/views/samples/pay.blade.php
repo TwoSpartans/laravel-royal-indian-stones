@@ -16,7 +16,7 @@
           <h2 id="rs-pay-title">{{ \App\Support\SampleOffer::money($order->total) }} {{ $order->currency }}</h2>
           @if($problem)
             <x-samples.alert tone="error">{{ $problem }}</x-samples.alert>
-            <p>Email <a href="mailto:info@royalindianstones.com?subject={{ rawurlencode('Sample order '.$order->reference) }}">info@royalindianstones.com</a> or call <a href="tel:+918769873114">+91 876 987 3114</a>.</p>
+            <p>Email <a href="mailto:info@royalindianstones.com?subject={{ rawurlencode('Sample order '.$order->reference) }}">info@royalindianstones.com</a> or call <a href="tel:{{ \App\Models\CompanySetting::current()->phoneNumber() }}">{{ \App\Models\CompanySetting::current()->phone }}</a>.</p>
           @else
             <x-samples.alert tone="error" data-rs-pay-error hidden><span data-rs-message></span></x-samples.alert>
             <p role="status" data-rs-pay-status>The payment window opens over this page. You pay securely through Razorpay.</p>

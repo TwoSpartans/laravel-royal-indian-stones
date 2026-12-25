@@ -32,4 +32,4 @@ Customer note: {!! $order->instructions !!}
 {!! $note !!}
 @endforeach
 
-Questions? Email info@royalindianstones.com or call +91 876 987 3114, and give your order reference.
+Questions? Email info@royalindianstones.com or call {!! \App\Models\CompanySetting::current()->phone !!}, and give your order reference.

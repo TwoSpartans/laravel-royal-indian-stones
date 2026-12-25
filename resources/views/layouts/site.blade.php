@@ -21,13 +21,14 @@
 <meta property="og:image" content="{{ $shareImage ?? asset('assets/img/slide/slide-1.jpg') }}">
 <meta property="og:site_name" content="Royal Indian Stones">
 @php
+    $company = \App\Models\CompanySetting::current();
     $organization = [
         '@context' => 'https://schema.org',
         '@type' => 'Organization',
         'name' => 'Royal Indian Stones',
         'url' => url('/'),
         'email' => 'info@royalindianstones.com',
-        'telephone' => '+91-876-987-3114',
+        'telephone' => $company->phoneNumber(),
         'address' => [
             '@type' => 'PostalAddress',
             'streetAddress' => 'Rajpurohit Bhawan, Plot-17, Golf Course Road, Air Force',
@@ -48,7 +49,7 @@
 <link href="{{ asset('assets/vendor/boxicons/css/boxicons.min.css') }}" rel="stylesheet">
 <link href="{{ asset('assets/css/style.css') }}?v=4" rel="stylesheet">
 <link href="{{ asset('assets/css/article-blocks.css') }}?v=7" rel="stylesheet">
-<link href="{{ asset('assets/css/improvements.css') }}?v=129" rel="stylesheet">
+<link href="{{ asset('assets/css/improvements.css') }}?v=130" rel="stylesheet">
 @php
     $deferredStyles = [
         'https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Mulish:wght@400..700&family=Open+Sans:wght@400;600&family=Poppins:wght@300;400&family=Source+Sans+3:wght@400;500;600&display=swap',
@@ -71,7 +72,7 @@
 @yield('content')
 @include('partials.footer')
 @stack('modals')
-<a class="whatsapp-chat" href="https://wa.me/918769873114" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" aria-label="Chat on WhatsApp at +91 876 987 3114"><i class="bx bxl-whatsapp" aria-hidden="true"></i></a>
+<a class="whatsapp-chat" href="{{ $company->whatsappUrl() }}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" aria-label="Chat on WhatsApp at {{ $company->phone }}"><i class="bx bxl-whatsapp" aria-hidden="true"></i></a>
 <script src="{{ asset('assets/vendor/aos/aos.js') }}" defer></script>
 <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}" defer></script>
 <script src="{{ asset('assets/vendor/glightbox/js/glightbox.min.js') }}" defer></script>
@@ -80,7 +81,7 @@
 <script src="{{ asset('assets/vendor/waypoints/noframework.waypoints.js') }}" defer></script>
 <script src="{{ asset('assets/js/ajax_jquery.js') }}" defer></script>
 <script src="{{ asset('assets/js/main.js') }}?v=10" defer></script>
-<script src="{{ asset('assets/js/site.js') }}?v=4" defer></script>
+<script src="{{ asset('assets/js/site.js') }}?v=5" defer></script>
 @stack('scripts')
 </body>
 </html>

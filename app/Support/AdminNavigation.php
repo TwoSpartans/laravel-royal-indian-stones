@@ -38,6 +38,7 @@ class AdminNavigation
                 ['label' => 'Size grades', 'route' => 'admin.sample-grades.index', 'icon' => 'rulers', 'active' => ['admin.sample-grades.*']],
             ]],
             ['title' => 'Website', 'items' => [
+                ['label' => 'Company and trade terms', 'route' => 'admin.company.edit', 'icon' => 'building', 'active' => ['admin.company.*']],
                 ['label' => 'Home page', 'route' => 'admin.home.edit', 'icon' => 'house', 'active' => ['admin.home.*']],
                 ['label' => 'Journal page', 'route' => 'admin.journal.edit', 'icon' => 'newspaper', 'active' => ['admin.journal.*']],
             ]],

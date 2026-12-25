@@ -1,0 +1,1 @@
+<p {{ $attributes->class(['minimum-order']) }}><strong>Minimum order:</strong> {{ rtrim(\App\Models\CompanySetting::current()->minimum_order, '.') }}. <a href="{{ route('contact') }}#trade-terms">See our stone trade terms</a></p>
