@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{ $title ?? 'Royal Indian Stones' }}</title>
 @if(!empty($description))
@@ -48,6 +49,7 @@
 <link href="{{ asset('assets/css/style.css') }}?v=4" rel="stylesheet">
 <link href="{{ asset('assets/css/article-blocks.css') }}?v=7" rel="stylesheet">
 <link href="{{ asset('assets/css/improvements.css') }}?v=127" rel="stylesheet">
+<link href="{{ asset('assets/css/samples.css') }}?v=3" rel="stylesheet">
 @php
     $deferredStyles = [
         'https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Mulish:wght@400..700&family=Open+Sans:wght@400;600&family=Poppins:wght@300;400&family=Source+Sans+3:wght@400;500;600&display=swap',
@@ -69,6 +71,7 @@
 @include('partials.header')
 @yield('content')
 @include('partials.footer')
+@include('partials.sample-modals')
 <a class="whatsapp-chat" href="https://wa.me/918769873114" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" aria-label="Chat on WhatsApp at +91 876 987 3114"><i class="bx bxl-whatsapp" aria-hidden="true"></i></a>
 <script src="{{ asset('assets/vendor/aos/aos.js') }}" defer></script>
 <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}" defer></script>
@@ -79,6 +82,7 @@
 <script src="{{ asset('assets/js/ajax_jquery.js') }}" defer></script>
 <script src="{{ asset('assets/js/main.js') }}?v=10" defer></script>
 <script src="{{ asset('assets/js/site.js') }}?v=3" defer></script>
+<script src="{{ asset('assets/js/samples.js') }}?v=3" defer></script>
 @stack('scripts')
 </body>
 </html>

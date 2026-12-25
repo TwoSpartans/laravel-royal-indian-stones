@@ -16,6 +16,9 @@ class CanonicalPublicUrl
     private const FIXED_PATHS = [
         '/products' => '/products',
         '/contact' => '/contact',
+        '/samples/cart' => '/samples/cart',
+        '/samples/checkout' => '/samples/checkout',
+        '/samples/track' => '/samples/track',
         '/sitemap.xml' => '/sitemap.xml',
         '/natural-stones-of-india' => '/natural-stones-of-india',
         '/sitemap' => '/sitemap',
@@ -74,7 +77,7 @@ class CanonicalPublicUrl
     {
         $first = explode('/', ltrim($path, '/'))[0] ?? '';
 
-        return in_array($first, ['admin', 'portal', 'up', 'assets', 'storage', 'build'], true);
+        return in_array($first, ['admin', 'portal', 'up', 'assets', 'storage', 'build', 'samples', 'inquiries', 'payments'], true);
     }
 
     private function productionOrigin(): ?string

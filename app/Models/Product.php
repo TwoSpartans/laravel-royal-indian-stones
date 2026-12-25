@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['category_id', 'name', 'slug', 'color', 'finishes', 'applications', 'summary', 'detail', 'application', 'meta_title', 'meta_description', 'is_published'])]
 class Product extends Model
@@ -25,6 +26,16 @@ class Product extends Model
     public function images(): HasMany
     {
         return $this->hasMany(ProductImage::class)->orderBy('position');
+    }
+
+    public function sampleConfig(): HasOne
+    {
+        return $this->hasOne(ProductSampleConfig::class);
+    }
+
+    public function sizeGrades(): HasMany
+    {
+        return $this->hasMany(ProductSizeGrade::class);
     }
 
     public function catalogueImage(): ?ProductImage

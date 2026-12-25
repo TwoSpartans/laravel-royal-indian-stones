@@ -11,6 +11,11 @@
   $newsletterActive = request()->routeIs('admin.newsletter', 'admin.newsletter.*');
   $outreachActive = request()->routeIs('admin.outreach.*');
   $sitemapActive = request()->routeIs('admin.sitemap.*');
+  $sampleSettingsActive = request()->routeIs('admin.sample-settings.*');
+  $sampleProductsActive = request()->routeIs('admin.sample-products.*', 'admin.sample-categories.*');
+  $sampleGradesActive = request()->routeIs('admin.sample-grades.*');
+  $sampleOrdersActive = request()->routeIs('admin.sample-orders.*');
+  $inquiriesActive = request()->routeIs('admin.inquiries.*');
 @endphp
 <nav class="admin-nav" aria-label="Admin navigation">
   <a href="{{ route('admin.dashboard') }}" class="admin-nav-link {{ request()->routeIs('admin.dashboard') ? 'is-active' : '' }}" @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif>
@@ -30,6 +35,14 @@
       <a href="{{ route('admin.enquiries') }}" class="admin-nav-link {{ $messagesActive ? 'is-active' : '' }}" @if($messagesActive) aria-current="page" @endif>
         <i class="bi bi-envelope"></i>
         <span>Messages</span>
+      </a>
+      <a href="{{ route('admin.inquiries.index') }}" class="admin-nav-link {{ $inquiriesActive ? 'is-active' : '' }}" @if($inquiriesActive) aria-current="page" @endif>
+        <i class="bi bi-inboxes"></i>
+        <span>Bulk inquiries</span>
+      </a>
+      <a href="{{ route('admin.sample-orders.index') }}" class="admin-nav-link {{ $sampleOrdersActive ? 'is-active' : '' }}" @if($sampleOrdersActive) aria-current="page" @endif>
+        <i class="bi bi-bag-check"></i>
+        <span>Sample orders</span>
       </a>
     </div>
   </details>
@@ -51,6 +64,18 @@
       <a href="{{ route('admin.catalogues.index') }}" class="admin-nav-link {{ $cataloguePdfActive ? 'is-active' : '' }}" @if($cataloguePdfActive) aria-current="page" @endif>
         <i class="bi bi-file-earmark-pdf"></i>
         <span>PDF catalogues</span>
+      </a>
+      <a href="{{ route('admin.sample-settings.edit') }}" class="admin-nav-link {{ $sampleSettingsActive ? 'is-active' : '' }}" @if($sampleSettingsActive) aria-current="page" @endif>
+        <i class="bi bi-sliders"></i>
+        <span>Sample settings</span>
+      </a>
+      <a href="{{ route('admin.sample-products.index') }}" class="admin-nav-link {{ $sampleProductsActive ? 'is-active' : '' }}" @if($sampleProductsActive) aria-current="page" @endif>
+        <i class="bi bi-box-seam"></i>
+        <span>Sample products</span>
+      </a>
+      <a href="{{ route('admin.sample-grades.index') }}" class="admin-nav-link {{ $sampleGradesActive ? 'is-active' : '' }}" @if($sampleGradesActive) aria-current="page" @endif>
+        <i class="bi bi-rulers"></i>
+        <span>Size grades</span>
       </a>
     </div>
   </details>

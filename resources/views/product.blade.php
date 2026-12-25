@@ -98,8 +98,13 @@
         @if($lead !== '')
           <p class="product-lead">{{ $lead }}</p>
         @endif
-        <a class="ris-button product-quote" href="{{ route('contact', ['product' => $product->slug]) }}" data-track="quote_click" data-product="{{ $product->slug }}">Request a Quote for This Stone <span aria-hidden="true">→</span></a>
-        <p class="product-order-note">Natural stone varies in shade and texture. Confirm the finish, dimensions and quantity with our team.</p>
+        <div class="product-actions">
+          <button type="button" class="ris-button product-quote" data-open-inquiry data-product="{{ $product->slug }}" data-track="quote_click">Request Bulk &amp; Export Quote</button>
+          @if($sampleOffered ?? false)
+            <button type="button" class="ris-button ris-button-secondary product-sample" data-open-sample data-product="{{ $product->slug }}" data-track="sample_click">Order a Sample</button>
+          @endif
+        </div>
+        <p class="product-order-note">Natural stone varies in shade and texture. Confirm the finish, dimensions and quantity with our team. <a href="{{ route('contact', ['product' => $product->slug]) }}">Prefer the full contact form?</a></p>
         @if($visibleSpecs->isNotEmpty())
           <p class="eyebrow product-specs-label">Specifications</p>
           <dl class="product-specs">

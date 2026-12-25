@@ -61,7 +61,8 @@ class PublicSiteTest extends TestCase
         $this->get('/sandstone')->assertOk()->assertSee('Jodhpur Pink Sandstone');
         $this->get('/sandstone-jodhpur-pink')
             ->assertOk()
-            ->assertSee('Request a Quote for This Stone')
+            ->assertSee('Request Bulk & Export Quote')
+            ->assertSee('Order a Sample')
             ->assertSee('About this stone')
             ->assertSee('Where it is used')
             ->assertSee('<dt>Origin</dt>', false)

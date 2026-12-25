@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Project;
 use App\Services\BlogStudio\StudioDocumentService;
 use App\Services\JournalIndex;
+use App\Services\SampleConfiguration;
 use App\Support\ArticleReadingLists;
 use App\Support\CategoryListing;
 use App\Support\LaterPages;
@@ -32,9 +33,11 @@ class SiteController extends Controller
         'faq',
         'blog',
         'aboutus',
+        'samples',
+        'inquiries',
     ];
 
-    public function show(Request $request, string $slug, CategoryListing $listings): View|RedirectResponse
+    public function show(Request $request, string $slug, CategoryListing $listings, SampleConfiguration $samples): View|RedirectResponse
     {
         foreach (self::RESERVED_SLUGS as $canonical) {
             if ($slug !== $canonical && strcasecmp($slug, $canonical) === 0) {
@@ -70,6 +73,7 @@ class SiteController extends Controller
                 'description' => $product->searchDescription(),
                 'shareImage' => $image ? asset($image->path) : null,
                 'productSchema' => $this->productSchema($product),
+                'sampleOffered' => $samples->isOffered($product),
             ]);
         }
 

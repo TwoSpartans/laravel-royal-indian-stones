@@ -12,7 +12,12 @@ class EnquiryController extends Controller
     public function index(): View
     {
         return view('admin.enquiries', [
-            'enquiries' => Enquiry::query()->latest()->get(),
+            'enquiries' => Enquiry::query()
+                ->where(function ($query): void {
+                    $query->where('inquiry_type', 'contact')->orWhereNull('inquiry_type');
+                })
+                ->latest()
+                ->get(),
         ]);
     }
 

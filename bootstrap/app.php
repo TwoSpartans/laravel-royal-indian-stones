@@ -32,6 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             FlushSitemapUpdates::class,
         ]);
+        $middleware->preventRequestForgery(except: [
+            'payments/razorpay/webhook',
+        ]);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, NoindexAdminResponses::class);
         $middleware->alias([
             'portal.account' => EnsurePortalAccount::class,

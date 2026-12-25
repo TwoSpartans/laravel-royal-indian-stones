@@ -5808,3 +5808,13 @@ html.product-editor-enhanced[data-product-section="search"] [data-product-panel=
     justify-content: space-between;
   }
 }
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-table-wrap .admin-table {
+  min-width: 640px;
+}

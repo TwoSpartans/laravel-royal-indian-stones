@@ -2,19 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EnquiryStatus;
 use App\Http\Requests\StoreEnquiryRequest;
+use App\Mail\EnquiryBuyerReceived;
 use App\Mail\EnquiryReceived;
 use App\Models\Enquiry;
 use App\Models\Product;
+use App\Services\ReferenceGenerator;
 use App\Support\FormResponse;
-use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class EnquiryController extends Controller
 {
-    public function __invoke(StoreEnquiryRequest $request): Response
+    public function __invoke(StoreEnquiryRequest $request, ReferenceGenerator $references): Response
     {
         $key = 'enquiry:'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 1)) {
@@ -31,6 +34,9 @@ class EnquiryController extends Controller
             : null;
 
         $enquiry = Enquiry::query()->create([
+            'reference' => $references->next('INQ'),
+            'inquiry_type' => 'contact',
+            'status' => EnquiryStatus::New,
             'name' => $data['name'],
             'email' => $data['email'],
             'subject' => $data['subject'],
@@ -47,6 +53,7 @@ class EnquiryController extends Controller
 
         try {
             Mail::to((string) config('mail.enquiry_address'))->send(new EnquiryReceived($enquiry));
+            Mail::to($enquiry->email)->send(new EnquiryBuyerReceived($enquiry));
         } catch (Throwable $exception) {
             report($exception);
         }

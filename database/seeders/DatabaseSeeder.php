@@ -14,5 +14,6 @@ class DatabaseSeeder extends Seeder
     {
         AdminAccount::sync();
         $this->call(PortalFoundationSeeder::class);
+        $this->call(SampleOrderingSeeder::class);
     }
 }

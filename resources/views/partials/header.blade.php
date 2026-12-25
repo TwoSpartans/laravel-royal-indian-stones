@@ -42,6 +42,10 @@
         <li><a href="{{ url('/blog') }}" @class(['active' => ($active ?? '') === 'blog']) @if(($active ?? '') === 'blog') aria-current="page" @endif>Blogs</a></li>
         <li><a href="{{ route('contact') }}" @class(['active' => ($active ?? '') === 'contact']) @if(($active ?? '') === 'contact') aria-current="page" @endif>Contact Us</a></li>
       </ul>
+      <a class="header-sample-cart" href="{{ route('samples.cart') }}" aria-label="Sample cart{{ ($sampleCartCount ?? 0) > 0 ? ', '.$sampleCartCount.' items' : '' }}">
+        <i class="bi bi-bag" aria-hidden="true"></i>
+        <span class="header-sample-cart-count" data-sample-cart-count @if(($sampleCartCount ?? 0) < 1) hidden @endif>{{ $sampleCartCount ?? 0 }}</span>
+      </a>
       <button type="button" class="header-search" aria-label="Search" aria-expanded="false" aria-controls="header-search-panel"><i class="bi bi-search" aria-hidden="true"></i></button>
       <button class="mobile-nav-toggle bi bi-list" type="button" aria-label="Open navigation" aria-controls="navbar" aria-expanded="false"></button>
     </nav>

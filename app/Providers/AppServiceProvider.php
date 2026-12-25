@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Observers\SitemapObserver;
 use App\Services\Sitemap\SitemapRefresher;
 use App\View\Composers\AdminShellComposer;
+use App\View\Composers\SampleCartComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -51,6 +52,18 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip());
         });
 
+        RateLimiter::for('samples-cart', function (Request $request): Limit {
+            return Limit::perMinute(30)->by($request->ip());
+        });
+
+        RateLimiter::for('samples-checkout', function (Request $request): Limit {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
+        RateLimiter::for('samples-track', function (Request $request): Limit {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
         RateLimiter::for('portal-login', function (Request $request): Limit {
             $email = Str::lower($request->string('email')->toString());
 
@@ -62,6 +75,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer(['admin.layout', 'admin.dashboard'], AdminShellComposer::class);
+        View::composer(['partials.header', 'layouts.site'], SampleCartComposer::class);
 
         foreach ([
             Product::class,
