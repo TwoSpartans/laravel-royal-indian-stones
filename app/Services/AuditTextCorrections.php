@@ -59,7 +59,7 @@ class AuditTextCorrections
      *
      * @var list<string>
      */
-    private array $unresolved = [];
+    protected array $unresolved = [];
 
     /**
      * @return list<Correction>
@@ -172,7 +172,7 @@ class AuditTextCorrections
      * @param  array<string, string>  $rules
      * @return Correction|null
      */
-    private function correct(Model $record, string $field, array $rules): ?array
+    protected function correct(Model $record, string $field, array $rules): ?array
     {
         $old = $record->{$field};
         $label = $this->label($record, $field);
@@ -327,7 +327,7 @@ class AuditTextCorrections
         ];
     }
 
-    private function label(Model $record, string $field): string
+    protected function label(Model $record, string $field): string
     {
         $name = match (true) {
             $record instanceof ProductSpec => $record->product?->slug.' '.$record->label,
