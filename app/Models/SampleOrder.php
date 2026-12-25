@@ -75,7 +75,12 @@ class SampleOrder extends Model
 
     public function events(): HasMany
     {
-        return $this->hasMany(SampleOrderEvent::class)->latest();
+        return $this->hasMany(SampleOrderEvent::class)->latest()->latest('id');
+    }
+
+    public function money(string|float|null $amount): string
+    {
+        return $this->currency.' '.number_format((float) $amount, 2);
     }
 
     /**

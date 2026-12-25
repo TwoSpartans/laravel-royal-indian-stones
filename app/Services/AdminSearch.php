@@ -40,17 +40,17 @@ class AdminSearch
                 'title' => $order->reference,
                 'note' => $order->customer_name.', '.$order->status->label(),
                 'url' => route('admin.sample-orders.show', $order),
-            ]),
-            $this->group('Bulk inquiries', Enquiry::query()->where('inquiry_type', 'bulk_export')->latest(), ['reference', 'name', 'company_name', 'email', 'product'], $term, fn (Enquiry $enquiry): array => [
+            ], route('admin.sample-orders.index', ['q' => $term])),
+            $this->group('Bulk inquiries', Enquiry::query()->bulk()->latest(), ['reference', 'name', 'company_name', 'email', 'product'], $term, fn (Enquiry $enquiry): array => [
                 'title' => $enquiry->reference ?: 'Inquiry '.$enquiry->id,
                 'note' => $enquiry->name.', '.$enquiry->email,
                 'url' => route('admin.inquiries.show', $enquiry),
-            ]),
-            $this->group('Messages', $this->messages(), ['name', 'email', 'subject', 'message', 'product'], $term, fn (Enquiry $enquiry): array => [
+            ], route('admin.inquiries.index', ['q' => $term])),
+            $this->group('Messages', Enquiry::query()->messages()->latest(), ['name', 'email', 'subject', 'message', 'product'], $term, fn (Enquiry $enquiry): array => [
                 'title' => $enquiry->subject ?: 'Message from '.$enquiry->name,
                 'note' => $enquiry->name.', '.$enquiry->email,
-                'url' => route('admin.enquiries').'#message-'.$enquiry->id,
-            ]),
+                'url' => route('admin.enquiries.show', $enquiry),
+            ], route('admin.enquiries', ['q' => $term])),
             $this->group('Articles', Post::query()->orderBy('title'), ['title', 'slug'], $term, fn (Post $post): array => [
                 'title' => $post->title,
                 'note' => '/'.$post->slug,
@@ -64,16 +64,6 @@ class AdminSearch
         ];
 
         return array_values(array_filter($groups, fn (array $group): bool => $group['total'] > 0));
-    }
-
-    /**
-     * @return Builder<Enquiry>
-     */
-    private function messages(): Builder
-    {
-        return Enquiry::query()
-            ->where(fn (Builder $query) => $query->where('inquiry_type', 'contact')->orWhereNull('inquiry_type'))
-            ->latest();
     }
 
     /**

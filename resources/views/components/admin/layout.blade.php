@@ -1,4 +1,4 @@
-@props(['title', 'description' => null, 'breadcrumbs' => []])
+@props(['title', 'heading' => null, 'description' => null, 'breadcrumbs' => []])
 @php
   $account = auth()->user();
 @endphp
@@ -64,7 +64,7 @@ try { if (localStorage.getItem('ap-sidebar') === 'closed') document.body.classLi
     @endif
     <div class="ap-page-head">
       <div>
-        <h1>{{ $title }}</h1>
+        <h1>{{ $heading ?? $title }}</h1>
         @if($description)<p>{{ $description }}</p>@endif
       </div>
       @isset($actions)<div class="ap-actions">{{ $actions }}</div>@endisset
@@ -92,7 +92,7 @@ try { if (localStorage.getItem('ap-sidebar') === 'closed') document.body.classLi
     </div>
   </form>
 </dialog>
-<script src="{{ asset('assets/js/admin-panel.js') }}?v=1"></script>
+<script src="{{ asset('assets/js/admin-panel.js') }}?v=2"></script>
 @stack('scripts')
 </body>
 </html>

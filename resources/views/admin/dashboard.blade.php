@@ -1,97 +1,100 @@
-@extends('admin.layout')
-
-@section('pageTitle', 'Dashboard')
-@section('pageDescription', 'Overview of the catalogue.')
-
-@section('content')
-<div class="admin-stats">
-  <a class="admin-stat" href="{{ route('admin.enquiries') }}">
-    <span class="admin-stat-icon is-blue"><i class="bi bi-envelope"></i></span>
-    <span class="admin-stat-value">{{ $enquiryCount }}</span>
-    <span class="admin-stat-label">Messages</span>
-  </a>
-  <a class="admin-stat" href="{{ route('admin.products.index') }}">
-    <span class="admin-stat-icon is-purple"><i class="bi bi-box-seam"></i></span>
-    <span class="admin-stat-value">{{ $productCount }}</span>
-    <span class="admin-stat-label">Products</span>
-  </a>
-  <a class="admin-stat" href="{{ route('admin.posts.index') }}">
-    <span class="admin-stat-icon is-orange"><i class="bi bi-journal-text"></i></span>
-    <span class="admin-stat-value">{{ $postCount }}</span>
-    <span class="admin-stat-label">Blog posts</span>
-  </a>
-  <a class="admin-stat" href="{{ route('admin.newsletter') }}">
-    <span class="admin-stat-icon is-green"><i class="bi bi-envelope-paper"></i></span>
-    <span class="admin-stat-value">{{ $subscriberCount }}</span>
-    <span class="admin-stat-label">Newsletter</span>
-  </a>
-</div>
-
-<div class="admin-status-card">
-  <div>
-    <div class="admin-status-line">
-      <h2>Comments waiting</h2>
-      @if(($pendingCommentCount ?? 0) > 0)
-        <span class="admin-pill is-waiting">{{ $pendingCommentCount }}</span>
-      @else
-        <span class="admin-pill is-clear">Clear</span>
-      @endif
-    </div>
-    <p>Reader comments that are not on the site yet.</p>
-  </div>
-  <a href="{{ route('admin.comments.index') }}">Review comments</a>
-</div>
-
-<div class="admin-split">
-  <section class="admin-panel">
-    <div class="admin-panel-head">
-      <h2>Recent messages</h2>
-      <a href="{{ route('admin.enquiries') }}">View all</a>
-    </div>
-    <div class="table-responsive">
-      <table class="admin-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Subject</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          @forelse($recentEnquiries as $enquiry)
-            <tr>
-              <td><a href="{{ route('admin.enquiries') }}">{{ $enquiry->name }}</a></td>
-              <td>{{ $enquiry->subject }}</td>
-              <td>{{ $enquiry->created_at?->timezone('Asia/Kolkata')->format('d-m-Y') }}</td>
-            </tr>
-          @empty
-            <tr>
-              <td colspan="3" class="admin-empty">No messages yet.</td>
-            </tr>
-          @endforelse
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="admin-panel">
-    <div class="admin-panel-head">
-      <h2>Blog</h2>
-      <a href="{{ route('admin.posts.index') }}">View all</a>
-    </div>
-    <div class="admin-list">
-      @forelse($recentPosts as $post)
-        <a class="admin-list-row" href="{{ route('admin.posts.studio', $post) }}">
-          <span class="admin-list-mark">{{ strtoupper(mb_substr($post->title, 0, 1)) }}</span>
-          <span class="admin-list-copy">
-            <strong>{{ $post->title }}</strong>
-            <small>{{ $post->published_on?->format('d-m-Y') ?? 'Undated' }}</small>
-          </span>
+@php
+  $waiting = [
+    ['label' => 'New messages', 'count' => $navCounts['messages'], 'icon' => 'envelope', 'url' => route('admin.enquiries', ['state' => 'new'])],
+    ['label' => 'New bulk inquiries', 'count' => $navCounts['inquiries'], 'icon' => 'inboxes', 'url' => route('admin.inquiries.index', ['status' => 'new'])],
+    ['label' => 'Paid orders to prepare', 'count' => $navCounts['orders'], 'icon' => 'bag-check', 'url' => route('admin.sample-orders.index', ['status' => 'paid'])],
+    ['label' => 'Comments to review', 'count' => $navCounts['comments'], 'icon' => 'chat-left-text', 'url' => route('admin.comments.index')],
+  ];
+@endphp
+<x-admin.layout title="Dashboard" :description="array_sum(array_column($waiting, 'count')) > 0 ? 'Here is what is waiting for you.' : 'Nothing is waiting for you.'">
+  <ul class="ap-waiting" aria-label="Waiting for you">
+    @foreach($waiting as $item)
+      <li>
+        <a href="{{ $item['url'] }}" @class(['is-clear' => $item['count'] === 0])>
+          <i class="bi bi-{{ $item['icon'] }}" aria-hidden="true"></i>
+          <strong>{{ $item['count'] }}</strong>
+          <span>{{ $item['label'] }}</span>
         </a>
-      @empty
-        <p class="admin-empty">No articles yet.</p>
-      @endforelse
+      </li>
+    @endforeach
+  </ul>
+
+  <div class="ap-columns">
+    <div class="ap-stack">
+      <section class="ap-card" aria-labelledby="recent-inbox">
+        <div class="ap-card-head"><h2 id="recent-inbox">Recent messages and inquiries</h2><a href="{{ route('admin.enquiries') }}">Open inbox</a></div>
+        @if($recentEnquiries->isEmpty())
+          <p class="ap-card-body ap-help">No messages yet.</p>
+        @else
+          <ul class="ap-rows">
+            @foreach($recentEnquiries as $enquiry)
+              <li>
+                <a href="{{ $enquiry->isBulk() ? route('admin.inquiries.show', $enquiry) : route('admin.enquiries.show', $enquiry) }}">
+                  <span class="ap-rows-main"><strong>{{ $enquiry->name }}</strong><span class="ap-item-note">{{ $enquiry->subject }}</span></span>
+                  @if($enquiry->status === \App\Enums\EnquiryStatus::New)<x-admin.badge tone="warn">New</x-admin.badge>@endif
+                  <span class="ap-rows-date"><x-admin.time :at="$enquiry->created_at" /></span>
+                </a>
+              </li>
+            @endforeach
+          </ul>
+        @endif
+      </section>
+
+      <section class="ap-card" aria-labelledby="recent-orders">
+        <div class="ap-card-head"><h2 id="recent-orders">Recent sample orders</h2><a href="{{ route('admin.sample-orders.index') }}">See all orders</a></div>
+        <p class="ap-card-note">
+          Paid in the last {{ $salesDays }} days:
+          @forelse($sales as $row)
+            <strong>{{ $row->currency }} {{ number_format((float) $row->total, 2) }}</strong> from {{ $row->orders }} {{ (int) $row->orders === 1 ? 'order' : 'orders' }}{{ $loop->last ? '.' : ', ' }}
+          @empty
+            no orders.
+          @endforelse
+        </p>
+        @if($recentOrders->isEmpty())
+          <p class="ap-card-body ap-help">No sample orders yet.</p>
+        @else
+          <ul class="ap-rows">
+            @foreach($recentOrders as $order)
+              <li>
+                <a href="{{ route('admin.sample-orders.show', $order) }}">
+                  <span class="ap-rows-main"><strong>{{ $order->customer_name }}</strong><span class="ap-item-note">{{ $order->reference }}, {{ $order->money($order->total) }}</span></span>
+                  <x-admin.order-status :status="$order->status" />
+                  <span class="ap-rows-date"><x-admin.time :at="$order->created_at" /></span>
+                </a>
+              </li>
+            @endforeach
+          </ul>
+        @endif
+      </section>
     </div>
-  </section>
-</div>
-@endsection
+
+    <div class="ap-stack">
+      <section class="ap-card" aria-labelledby="site-totals">
+        <div class="ap-card-head"><h2 id="site-totals">Your website</h2></div>
+        <ul class="ap-rows is-figures">
+          <li><a href="{{ route('admin.products.index') }}"><span class="ap-rows-main">Products</span><strong>{{ $productCount }}</strong></a></li>
+          <li><a href="{{ route('admin.products.index', ['shown' => 'hidden']) }}"><span class="ap-rows-main">Hidden products</span><strong>{{ $hiddenProductCount }}</strong></a></li>
+          <li><a href="{{ route('admin.posts.index') }}"><span class="ap-rows-main">Articles</span><strong>{{ $postCount }}</strong></a></li>
+          <li><a href="{{ route('admin.enquiries') }}"><span class="ap-rows-main">Messages and inquiries</span><strong>{{ $enquiryCount }}</strong></a></li>
+          <li><a href="{{ route('admin.newsletter') }}"><span class="ap-rows-main">Newsletter subscribers</span><strong>{{ $subscriberCount }}</strong></a></li>
+        </ul>
+        @if($productsWithoutPhotos > 0)
+          <p class="ap-card-note">{{ $productsWithoutPhotos }} {{ $productsWithoutPhotos === 1 ? 'product has' : 'products have' }} no photograph.</p>
+        @endif
+      </section>
+
+      <section class="ap-card" aria-labelledby="recent-articles">
+        <div class="ap-card-head"><h2 id="recent-articles">Latest articles</h2><a href="{{ route('admin.posts.index') }}">See all</a></div>
+        @if($recentPosts->isEmpty())
+          <p class="ap-card-body ap-help">No articles yet.</p>
+        @else
+          <ul class="ap-rows">
+            @foreach($recentPosts as $post)
+              <li><a href="{{ route('admin.posts.studio', $post) }}"><span class="ap-rows-main"><strong>{{ $post->title }}</strong><span class="ap-item-note">{{ $post->published_on?->format('j M Y') ?? 'No date' }}</span></span></a></li>
+            @endforeach
+          </ul>
+        @endif
+      </section>
+    </div>
+  </div>
+</x-admin.layout>

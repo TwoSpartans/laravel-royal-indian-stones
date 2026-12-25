@@ -35,7 +35,7 @@ class AdminSearchTest extends TestCase
             ->assertOk()
             ->assertSee(route('admin.categories.edit', $category))
             ->assertSee(route('admin.products.edit', $product))
-            ->assertSee(route('admin.enquiries').'#message-'.$message->id)
+            ->assertSee(route('admin.enquiries.show', $message))
             ->assertSee(route('admin.inquiries.show', $inquiry))
             ->assertDontSee('Kota Blue');
     }

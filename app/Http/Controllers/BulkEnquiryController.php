@@ -43,7 +43,7 @@ class BulkEnquiryController extends Controller
 
         $enquiry = Enquiry::query()->create([
             'reference' => $references->next('INQ'),
-            'inquiry_type' => 'bulk_export',
+            'inquiry_type' => Enquiry::BULK,
             'status' => EnquiryStatus::New,
             'quotation_status' => 'not_started',
             'follow_up_status' => 'none',
@@ -70,7 +70,7 @@ class BulkEnquiryController extends Controller
 
         foreach ($request->file('attachments', []) as $file) {
             if ($file instanceof UploadedFile) {
-                $path = $file->store('enquiry-attachments/'.$enquiry->id);
+                $path = $file->store(Enquiry::attachmentDirectory($enquiry->id));
                 $enquiry->attachments()->create([
                     'path' => $path,
                     'original_name' => $file->getClientOriginalName(),

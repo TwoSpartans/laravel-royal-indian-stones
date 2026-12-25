@@ -6,6 +6,7 @@ use App\Enums\EnquiryStatus;
 use App\Enums\FollowUpStatus;
 use App\Enums\QuotationStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -39,6 +40,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Enquiry extends Model
 {
+    public const BULK = 'bulk_export';
+
     protected function casts(): array
     {
         return [
@@ -46,6 +49,32 @@ class Enquiry extends Model
             'quotation_status' => QuotationStatus::class,
             'follow_up_status' => FollowUpStatus::class,
         ];
+    }
+
+    /**
+     * Messages from the contact form.
+     */
+    public function scopeMessages(Builder $query): Builder
+    {
+        return $query->whereNot('inquiry_type', self::BULK);
+    }
+
+    /**
+     * Bulk and export inquiries.
+     */
+    public function scopeBulk(Builder $query): Builder
+    {
+        return $query->where('inquiry_type', self::BULK);
+    }
+
+    public function isBulk(): bool
+    {
+        return $this->inquiry_type === self::BULK;
+    }
+
+    public static function attachmentDirectory(int $id): string
+    {
+        return 'enquiry-attachments/'.$id;
     }
 
     public function assignee(): BelongsTo

@@ -66,14 +66,13 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Admin Panel')
             ->assertSee('Dashboard')
-            ->assertSee('Overview of the catalogue.')
+            ->assertSee('Here is what is waiting for you.')
             ->assertSee('Asha Sharma')
             ->assertSee('Indian Black Basalt')
             ->assertSee('Bharat Singh')
             ->assertSee('bharat@example.com')
-            ->assertSee('admin-count">1', false);
+            ->assertSeeInOrder(['<strong>1</strong>', 'New messages', '<strong>0</strong>', 'New bulk inquiries', '<strong>0</strong>', 'Paid orders to prepare', '<strong>1</strong>', 'Comments to review'], false);
 
         $this->actingAs($admin)->get('/admin')->assertRedirect('/admin/dashboard');
     }

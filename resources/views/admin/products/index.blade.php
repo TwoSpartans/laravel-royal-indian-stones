@@ -1,13 +1,5 @@
 @php
-  $filtered = $search !== '' || $categoryId > 0 || $visibility !== '';
-  $sortChoices = [
-    'name' => 'Name, A to Z',
-    '-name' => 'Name, Z to A',
-    'material' => 'Material, A to Z',
-    '-material' => 'Material, Z to A',
-    '-updated' => 'Last changed first',
-    'updated' => 'Last changed last',
-  ];
+  $filtered = $list->search !== '' || $categoryId > 0 || $visibility !== '';
 @endphp
 <x-admin.layout title="Products" description="Every stone in your catalogue. Hidden stones do not appear on the website.">
   <x-slot:actions>
@@ -15,18 +7,12 @@
   </x-slot:actions>
 
   <div class="ap-card">
-    <nav class="ap-tabs" aria-label="Visibility">
-      @foreach(['' => 'All', 'shown' => 'Shown', 'hidden' => 'Hidden'] as $value => $label)
-        <a href="{{ route('admin.products.index', [...$listParameters, 'shown' => $value ?: null, 'page' => null]) }}" @if($visibility === $value) aria-current="page" @endif>
-          {{ $label }} <span>{{ $tabCounts[$value] }}</span>
-        </a>
-      @endforeach
-    </nav>
+    <x-admin.filter-tabs label="Visibility" route="admin.products.index" parameter="shown" :list="$list" :current="$visibility" :tabs="['' => 'All', 'shown' => 'Shown', 'hidden' => 'Hidden']" :counts="$tabCounts" />
 
     <form class="ap-filters" method="get" action="{{ route('admin.products.index') }}" role="search" aria-label="Products">
       @if($visibility !== '')<input type="hidden" name="shown" value="{{ $visibility }}">@endif
       <x-admin.field class="is-wide" label="Name or colour" name="q" id="product-search">
-        <input class="ap-input" id="product-search" type="search" name="q" value="{{ $search }}" maxlength="100">
+        <input class="ap-input" id="product-search" type="search" name="q" value="{{ $list->search }}" maxlength="100">
       </x-admin.field>
       <x-admin.field label="Material" name="category" id="product-material">
         <select class="ap-select" id="product-material" name="category">
@@ -36,32 +22,13 @@
           @endforeach
         </select>
       </x-admin.field>
-      <x-admin.field class="ap-show-small" label="Sort by" name="sort" id="product-sort">
-        <select class="ap-select" id="product-sort" name="sort">
-          @foreach($sortChoices as $value => $label)
-            <option value="{{ $value }}" @selected($sort === $value)>{{ $label }}</option>
-          @endforeach
-        </select>
-      </x-admin.field>
-      <x-admin.field class="is-narrow" label="Per page" name="per_page" id="product-per-page">
-        <select class="ap-select" id="product-per-page" name="per_page">
-          @foreach($pageSizes as $size)
-            <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }}</option>
-          @endforeach
-        </select>
-      </x-admin.field>
-      <button class="ap-btn" type="submit">Apply</button>
+      <x-admin.list-options :list="$list" :sorts="['name' => 'Name, A to Z', '-name' => 'Name, Z to A', 'material' => 'Material, A to Z', '-material' => 'Material, Z to A', '-updated' => 'Last changed first', 'updated' => 'Last changed last']" />
       @if($filtered)
         <a class="ap-btn ap-btn-quiet" href="{{ route('admin.products.index') }}">Reset filters</a>
       @endif
     </form>
 
-    <div class="ap-list-summary">
-      <p>{{ $products->total() }} {{ $products->total() === 1 ? 'stone' : 'stones' }}</p>
-      @if($products->isNotEmpty())
-        <label class="ap-check ap-only-mobile"><input type="checkbox" data-bulk-all> Select all on this page</label>
-      @endif
-    </div>
+    <x-admin.list-summary :total="$products->total()" one="stone" many="stones" />
 
     @if($products->isEmpty())
       @if($filtered)
@@ -78,11 +45,11 @@
           <thead>
             <tr>
               <th scope="col" class="is-check"><input type="checkbox" data-bulk-all aria-label="Select all stones on this page"></th>
-              <x-admin.sort key="name" :sort="$sort">Stone</x-admin.sort>
-              <x-admin.sort key="material" :sort="$sort">Material</x-admin.sort>
+              <x-admin.sort key="name" :sort="$list->sort">Stone</x-admin.sort>
+              <x-admin.sort key="material" :sort="$list->sort">Material</x-admin.sort>
               <th scope="col">Visibility</th>
               <th scope="col" class="is-number">Photos</th>
-              <x-admin.sort key="updated" :sort="$sort" newest-first class="ap-hide-tablet">Last changed</x-admin.sort>
+              <x-admin.sort key="updated" :sort="$list->sort" newest-first class="ap-hide-tablet">Last changed</x-admin.sort>
               <th scope="col"><span class="ap-sr">Actions</span></th>
             </tr>
           </thead>
@@ -114,7 +81,7 @@
                 <td data-label="Photos" class="is-number">
                   @if($photoCount === 0)<x-admin.badge tone="warn">No photo</x-admin.badge>@else{{ $photoCount }}@endif
                 </td>
-                <td data-label="Last changed" class="is-date ap-hide-tablet">{{ $product->updated_at?->timezone('Asia/Kolkata')->format('j M Y') }}</td>
+                <td data-label="Last changed" class="is-date ap-hide-tablet"><x-admin.time :at="$product->updated_at" /></td>
                 <td>
                   <div class="ap-row-actions">
                     <a class="ap-icon-btn" href="{{ route('admin.products.edit', $product) }}" aria-label="Edit {{ $product->name }}" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
@@ -125,7 +92,7 @@
                       @csrf
                       <button class="ap-icon-btn" type="submit" aria-label="Duplicate {{ $product->name }}" title="Duplicate"><i class="bi bi-files" aria-hidden="true"></i></button>
                     </form>
-                    <form method="post" action="{{ route('admin.products.destroy', [$product, ...$listParameters]) }}" data-confirm="Delete {{ $product->name }}?" data-confirm-text="It will leave the catalogue and its page will stop working. Photographs that no other stone uses are removed too. This cannot be undone." data-confirm-action="Delete stone">
+                    <form method="post" action="{{ route('admin.products.destroy', [$product, ...$list->parameters]) }}" data-confirm="Delete {{ $product->name }}?" data-confirm-text="It will leave the catalogue and its page will stop working. Photographs that no other stone uses are removed too. This cannot be undone." data-confirm-action="Delete stone">
                       @csrf
                       @method('DELETE')
                       <button class="ap-icon-btn is-danger" type="submit" aria-label="Delete {{ $product->name }}" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i></button>
@@ -138,9 +105,9 @@
         </table>
       </div>
 
-      <form class="ap-bulk" id="product-bulk" method="post" action="{{ route('admin.products.bulk', $listParameters) }}" data-bulk hidden>
+      <form class="ap-bulk" id="product-bulk" method="post" action="{{ route('admin.products.bulk', $list->parameters) }}" data-bulk hidden>
         @csrf
-        <strong aria-live="polite"><span data-bulk-count>0 selected</span></strong>
+        <strong aria-live="polite" data-bulk-count>0 selected</strong>
         <button class="ap-btn" type="submit" name="action" value="show">Show</button>
         <button class="ap-btn" type="submit" name="action" value="hide">Hide</button>
         <span class="ap-bulk-move">

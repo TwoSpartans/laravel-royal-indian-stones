@@ -8,7 +8,7 @@ use Illuminate\View\View;
 class AdminShellComposer
 {
     /**
-     * @var array{inquiries: int, orders: int, comments: int}|null
+     * @var array{inbox: int, messages: int, inquiries: int, orders: int, comments: int}|null
      */
     private ?array $counts = null;
 

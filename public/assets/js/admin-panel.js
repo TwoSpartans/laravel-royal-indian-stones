@@ -71,14 +71,14 @@
   });
 
   /* Unsaved changes. */
-  let unsaved = false;
+  const unsaved = new Set();
   document.querySelectorAll('form[data-unsaved]').forEach((form) => {
-    const mark = () => { unsaved = true; };
+    const mark = () => unsaved.add(form);
     form.addEventListener('input', mark);
     form.addEventListener('change', mark);
   });
   window.addEventListener('beforeunload', (event) => {
-    if (unsaved) event.preventDefault();
+    if (unsaved.size > 0) event.preventDefault();
   });
 
   /* Confirmation, then a busy button while the page loads. */
@@ -115,7 +115,7 @@
       return;
     }
     if (form.method !== 'dialog') {
-      unsaved = false;
+      unsaved.delete(form);
       progress?.classList.add('is-loading');
       const button = event.submitter;
       if (button) setTimeout(() => { button.setAttribute('aria-busy', 'true'); button.disabled = true; }, 0);

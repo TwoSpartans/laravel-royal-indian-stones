@@ -22,7 +22,7 @@ class AdminNavigation
                 ['label' => 'Dashboard', 'route' => 'admin.dashboard', 'icon' => 'speedometer2', 'active' => ['admin.dashboard']],
             ]],
             ['title' => 'Sales', 'items' => [
-                ['label' => 'Inbox', 'route' => 'admin.enquiries', 'icon' => 'inbox', 'active' => ['admin.enquiries', 'admin.enquiries.*', 'admin.inquiries.*'], 'count' => 'inquiries'],
+                ['label' => 'Inbox', 'route' => 'admin.enquiries', 'icon' => 'inbox', 'active' => ['admin.enquiries', 'admin.enquiries.*', 'admin.inquiries.*'], 'count' => 'inbox'],
                 ['label' => 'Sample orders', 'route' => 'admin.sample-orders.index', 'icon' => 'bag-check', 'active' => ['admin.sample-orders.*'], 'count' => 'orders'],
             ]],
             ['title' => 'Catalogue', 'items' => [
@@ -56,12 +56,17 @@ class AdminNavigation
     /**
      * Work waiting for somebody, shown beside the menu items.
      *
-     * @return array{inquiries: int, orders: int, comments: int}
+     * @return array{inbox: int, messages: int, inquiries: int, orders: int, comments: int}
      */
     public static function counts(): array
     {
+        $messages = Enquiry::query()->messages()->where('status', EnquiryStatus::New)->count();
+        $inquiries = Enquiry::query()->bulk()->where('status', EnquiryStatus::New)->count();
+
         return [
-            'inquiries' => Enquiry::query()->where('inquiry_type', 'bulk_export')->where('status', EnquiryStatus::New)->count(),
+            'inbox' => $messages + $inquiries,
+            'messages' => $messages,
+            'inquiries' => $inquiries,
             'orders' => SampleOrder::query()->where('status', SampleOrderStatus::Paid)->count(),
             'comments' => Comment::query()->where('approved', false)->count(),
         ];

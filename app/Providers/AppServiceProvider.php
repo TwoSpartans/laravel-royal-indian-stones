@@ -79,7 +79,7 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip()));
         });
 
-        View::composer(['admin.layout', 'admin.dashboard', 'components.admin.sidebar'], AdminShellComposer::class);
+        View::composer(['admin.layout', 'admin.dashboard', 'components.admin.sidebar', 'components.admin.inbox-tabs'], AdminShellComposer::class);
         View::composer(['partials.header', 'layouts.site'], SampleCartComposer::class);
 
         foreach ([

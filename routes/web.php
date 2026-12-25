@@ -53,6 +53,9 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::get('/search', SearchController::class)->name('search');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/enquiries', [AdminEnquiryController::class, 'index'])->name('enquiries');
+    Route::post('/enquiries/bulk', [AdminEnquiryController::class, 'bulk'])->name('enquiries.bulk');
+    Route::get('/enquiries/{enquiry}', [AdminEnquiryController::class, 'show'])->name('enquiries.show');
+    Route::put('/enquiries/{enquiry}', [AdminEnquiryController::class, 'update'])->name('enquiries.update');
     Route::delete('/enquiries/{enquiry}', [AdminEnquiryController::class, 'destroy'])->name('enquiries.destroy');
     Route::get('/sample-settings', [SampleSettingController::class, 'edit'])->name('sample-settings.edit');
     Route::put('/sample-settings', [SampleSettingController::class, 'update'])->name('sample-settings.update');
@@ -64,11 +67,14 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::put('/sample-grades/categories/{category}', [SampleGradeController::class, 'updateCategory'])->name('sample-grades.categories.update');
     Route::put('/sample-grades/products/{product}', [SampleGradeController::class, 'updateProduct'])->name('sample-grades.products.update');
     Route::get('/sample-orders', [AdminSampleOrderController::class, 'index'])->name('sample-orders.index');
+    Route::post('/sample-orders/bulk', [AdminSampleOrderController::class, 'bulk'])->name('sample-orders.bulk');
     Route::get('/sample-orders/{sampleOrder}', [AdminSampleOrderController::class, 'show'])->name('sample-orders.show');
     Route::put('/sample-orders/{sampleOrder}', [AdminSampleOrderController::class, 'update'])->name('sample-orders.update');
     Route::get('/inquiries', [AdminBulkEnquiryController::class, 'index'])->name('inquiries.index');
+    Route::post('/inquiries/bulk', [AdminBulkEnquiryController::class, 'bulk'])->name('inquiries.bulk');
     Route::get('/inquiries/{enquiry}', [AdminBulkEnquiryController::class, 'show'])->name('inquiries.show');
     Route::put('/inquiries/{enquiry}', [AdminBulkEnquiryController::class, 'update'])->name('inquiries.update');
+    Route::delete('/inquiries/{enquiry}', [AdminBulkEnquiryController::class, 'destroy'])->name('inquiries.destroy');
     Route::post('/inquiries/{enquiry}/notes', [AdminBulkEnquiryController::class, 'storeNote'])->name('inquiries.notes.store');
     Route::post('/inquiries/{enquiry}/replies', [AdminBulkEnquiryController::class, 'storeReply'])->name('inquiries.replies.store');
     Route::get('/inquiries/{enquiry}/attachments/{attachment}', [AdminBulkEnquiryController::class, 'download'])->name('inquiries.attachments.download');

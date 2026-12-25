@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductSpec;
 use App\Services\CatalogueIndex;
+use App\Support\AdminList;
 use App\Support\ResponsivePicture;
 use App\Support\ServedUpload;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,56 +24,35 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    private const PAGE_SIZES = [20, 50, 100];
-
     private const SORTS = ['name', '-name', 'material', '-material', 'updated', '-updated'];
 
-    private const LIST_PARAMETERS = ['q', 'category', 'shown', 'sort', 'per_page', 'page'];
+    private const FILTERS = ['category', 'shown'];
 
     public function __construct(private ResponsivePicture $pictures, private ServedUpload $uploads) {}
 
     public function index(Request $request): View|RedirectResponse
     {
-        $search = trim($request->string('q')->toString());
+        $list = AdminList::from($request, self::SORTS, self::FILTERS);
         $categoryId = $request->integer('category');
-        $visibility = $request->string('shown')->toString();
-        if (! in_array($visibility, ['shown', 'hidden'], true)) {
-            $visibility = '';
-        }
-        $sort = $request->string('sort')->toString();
-        if (! in_array($sort, self::SORTS, true)) {
-            $sort = self::SORTS[0];
-        }
-        $perPage = $request->integer('per_page');
-        if (! in_array($perPage, self::PAGE_SIZES, true)) {
-            $perPage = self::PAGE_SIZES[0];
-        }
+        $visibility = in_array($request->query('shown'), ['shown', 'hidden'], true) ? $request->query('shown') : '';
 
-        $matches = $this->matchingStones($search, $categoryId);
+        $matches = Product::query()
+            ->when($list->search !== '', fn (Builder $query) => $query->whereAny(['name', 'color'], 'like', $list->like()))
+            ->when($categoryId > 0, fn (Builder $query) => $query->where('category_id', $categoryId));
         $shownCount = (clone $matches)->where('is_published', true)->count();
         $hiddenCount = (clone $matches)->where('is_published', false)->count();
 
-        $products = $this->sorted($matches, $sort)
+        $products = $list->paginate($this->sorted($matches, $list)
             ->with(['category', 'images'])
-            ->when($visibility !== '', fn (Builder $query) => $query->where('is_published', $visibility === 'shown'))
-            ->paginate($perPage)
-            ->withQueryString();
+            ->when($visibility !== '', fn (Builder $query) => $query->where('is_published', $visibility === 'shown')));
 
-        if ($products->isEmpty() && $products->currentPage() > 1) {
-            return redirect()->to($products->url($products->lastPage()));
-        }
-
-        return view('admin.products.index', [
+        return $list->lastPageRedirect($products) ?? view('admin.products.index', [
             'products' => $products,
+            'list' => $list,
             'categories' => Category::query()->orderBy('name')->get(),
-            'search' => $search,
             'categoryId' => $categoryId,
             'visibility' => $visibility,
-            'sort' => $sort,
-            'perPage' => $perPage,
-            'pageSizes' => self::PAGE_SIZES,
             'tabCounts' => ['' => $shownCount + $hiddenCount, 'shown' => $shownCount, 'hidden' => $hiddenCount],
-            'listParameters' => $request->only(self::LIST_PARAMETERS),
         ]);
     }
 
@@ -80,7 +60,7 @@ class ProductController extends Controller
     {
         $data = $request->validate([
             'action' => ['required', Rule::in(['show', 'hide', 'move', 'delete'])],
-            'products' => ['required', 'array', 'max:'.max(self::PAGE_SIZES)],
+            'products' => ['required', 'array', 'max:'.max(AdminList::PAGE_SIZES)],
             'products.*' => ['integer'],
             'category_id' => ['nullable', 'required_if:action,move', 'integer', 'exists:categories,id'],
         ], [
@@ -194,26 +174,14 @@ class ProductController extends Controller
     }
 
     /**
-     * @return Builder<Product>
-     */
-    private function matchingStones(string $search, int $categoryId): Builder
-    {
-        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
-
-        return Product::query()
-            ->when($search !== '', fn (Builder $query) => $query->whereAny(['name', 'color'], 'like', $like))
-            ->when($categoryId > 0, fn (Builder $query) => $query->where('category_id', $categoryId));
-    }
-
-    /**
      * @param  Builder<Product>  $query
      * @return Builder<Product>
      */
-    private function sorted(Builder $query, string $sort): Builder
+    private function sorted(Builder $query, AdminList $list): Builder
     {
-        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $direction = $list->direction();
 
-        return match (ltrim($sort, '-')) {
+        return match ($list->sortKey()) {
             'material' => $query
                 ->orderBy(Category::query()->select('name')->whereColumn('categories.id', 'products.category_id'), $direction)
                 ->orderBy('name'),
@@ -224,7 +192,7 @@ class ProductController extends Controller
 
     private function backToList(Request $request): RedirectResponse
     {
-        return redirect()->route('admin.products.index', array_intersect_key($request->query(), array_flip(self::LIST_PARAMETERS)));
+        return redirect()->route('admin.products.index', AdminList::from($request, self::SORTS, self::FILTERS)->parameters);
     }
 
     /**

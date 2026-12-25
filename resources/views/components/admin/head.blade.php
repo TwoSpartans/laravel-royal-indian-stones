@@ -9,4 +9,4 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400..700&display=swap" rel="stylesheet">
 <link href="{{ asset('assets/vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
-<link href="{{ asset('assets/css/admin-panel.css') }}?v=1" rel="stylesheet">
+<link href="{{ asset('assets/css/admin-panel.css') }}?v=2" rel="stylesheet">

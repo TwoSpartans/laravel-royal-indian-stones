@@ -2,29 +2,109 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\EnquiryStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Enquiry;
+use App\Services\EnquiryRemover;
+use App\Support\AdminList;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EnquiryController extends Controller
 {
-    public function index(): View
+    private const SORTS = ['-received', 'received', 'name', '-name'];
+
+    private const FILTERS = ['state'];
+
+    public function index(Request $request): View|RedirectResponse
     {
-        return view('admin.enquiries', [
-            'enquiries' => Enquiry::query()
-                ->where(function ($query): void {
-                    $query->where('inquiry_type', 'contact')->orWhereNull('inquiry_type');
-                })
-                ->latest()
-                ->get(),
+        $list = AdminList::from($request, self::SORTS, self::FILTERS);
+        $state = in_array($request->query('state'), ['new', 'handled'], true) ? $request->query('state') : '';
+
+        $matches = Enquiry::query()->messages()
+            ->when($list->search !== '', fn (Builder $query) => $query->whereAny(['reference', 'name', 'email', 'subject', 'message', 'product'], 'like', $list->like()));
+        $newCount = (clone $matches)->where('status', EnquiryStatus::New)->count();
+        $total = (clone $matches)->count();
+
+        $enquiries = $list->paginate($matches
+            ->when($state === 'new', fn (Builder $query) => $query->where('status', EnquiryStatus::New))
+            ->when($state === 'handled', fn (Builder $query) => $query->whereNot('status', EnquiryStatus::New))
+            ->orderBy($list->sortKey() === 'name' ? 'name' : 'created_at', $list->direction())
+            ->orderBy('id', $list->direction()));
+
+        return $list->lastPageRedirect($enquiries) ?? view('admin.enquiries.index', [
+            'enquiries' => $enquiries,
+            'list' => $list,
+            'state' => $state,
+            'stateCounts' => ['' => $total, 'new' => $newCount, 'handled' => $total - $newCount],
         ]);
     }
 
-    public function destroy(Enquiry $enquiry): RedirectResponse
+    public function show(Enquiry $enquiry): View
     {
-        $enquiry->delete();
+        abort_if($enquiry->isBulk(), 404);
 
-        return redirect()->route('admin.enquiries')->with('status', 'Enquiry deleted.');
+        return view('admin.enquiries.show', ['enquiry' => $enquiry]);
+    }
+
+    public function update(Request $request, Enquiry $enquiry): RedirectResponse
+    {
+        abort_if($enquiry->isBulk(), 404);
+
+        $data = $request->validate(['state' => ['required', Rule::in(['new', 'handled'])]]);
+        $this->mark(new Collection([$enquiry]), $data['state']);
+
+        return redirect()->route('admin.enquiries.show', $enquiry)
+            ->with('status', $data['state'] === 'handled' ? 'Message marked as handled.' : 'Message marked as new.');
+    }
+
+    public function bulk(Request $request, EnquiryRemover $remover): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['new', 'handled', 'delete'])],
+            'messages' => ['required', 'array', 'max:'.max(AdminList::PAGE_SIZES)],
+            'messages.*' => ['integer'],
+        ], ['messages.required' => 'Select at least one message first.']);
+
+        $enquiries = Enquiry::query()->messages()->whereKey($data['messages'])->get();
+        if ($data['action'] === 'delete') {
+            $remover->delete($enquiries);
+        } else {
+            $this->mark($enquiries, $data['action']);
+        }
+
+        $messages = $enquiries->count() === 1 ? '1 message' : $enquiries->count().' messages';
+
+        return $this->backToList($request)->with('status', match ($data['action']) {
+            'new' => $messages.' marked as new.',
+            'handled' => $messages.' marked as handled.',
+            'delete' => $messages.' deleted.',
+        });
+    }
+
+    public function destroy(Request $request, Enquiry $enquiry, EnquiryRemover $remover): RedirectResponse
+    {
+        abort_if($enquiry->isBulk(), 404);
+        $remover->delete(new Collection([$enquiry]));
+
+        return $this->backToList($request)->with('status', 'Message deleted.');
+    }
+
+    /**
+     * @param  Collection<int, Enquiry>  $enquiries
+     */
+    private function mark(Collection $enquiries, string $state): void
+    {
+        $status = $state === 'new' ? EnquiryStatus::New : EnquiryStatus::Closed;
+        $enquiries->each(fn (Enquiry $enquiry) => $enquiry->update(['status' => $status]));
+    }
+
+    private function backToList(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.enquiries', AdminList::from($request, self::SORTS, self::FILTERS)->parameters);
     }
 }
