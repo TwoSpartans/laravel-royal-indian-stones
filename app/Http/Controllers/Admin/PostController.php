@@ -8,7 +8,9 @@ use App\Models\Post;
 use App\Models\PostCategory;
 use App\Models\PostDraft;
 use App\Models\PostReference;
+use App\Support\AdminList;
 use App\Support\ServedUpload;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -16,36 +18,60 @@ use Illuminate\View\View;
 
 class PostController extends Controller
 {
+    private const SORTS = ['-date', 'date', 'title', '-title', 'comments', '-comments'];
+
+    private const FILTERS = ['category', 'status'];
+
+    private const STATUSES = ['published', 'draft', 'scheduled', 'schedule_failed'];
+
     public function __construct(private ServedUpload $uploads) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
-        $search = trim($request->string('q')->toString());
+        $list = AdminList::from($request, self::SORTS, self::FILTERS);
         $categoryId = $request->integer('category');
-        $status = $request->string('status')->toString();
-        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+        $status = in_array($request->query('status'), self::STATUSES, true) ? $request->query('status') : '';
 
-        return view('admin.posts.index', [
-            'posts' => Post::query()
-                ->with('postCategory')
-                ->withCount('comments')
-                ->when($search !== '', function ($query) use ($like): void {
-                    $query->where(function ($query) use ($like): void {
-                        $query->where('title', 'like', $like)->orWhere('slug', 'like', $like);
-                    });
-                })
-                ->when($categoryId > 0, fn ($query) => $query->where('post_category_id', $categoryId))
-                ->when($status === 'published', fn ($query) => $query->published())
-                ->when($status === 'draft', fn ($query) => $query->where('status', 'draft'))
-                ->when(in_array($status, ['scheduled', 'schedule_failed'], true), fn ($query) => $query->where('status', $status))
-                ->orderByDesc('published_on')
-                ->orderBy('title')
-                ->get(),
-            'categories' => PostCategory::query()->orderBy('name')->get(),
-            'search' => $search,
+        $matches = Post::query()
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['title', 'slug'], $list->search))
+            ->when($categoryId > 0, fn (Builder $query) => $query->where('post_category_id', $categoryId));
+        $statusCounts = ['' => (clone $matches)->count()];
+        foreach (self::STATUSES as $option) {
+            $statusCounts[$option] = $this->withStatus(clone $matches, $option)->count();
+        }
+
+        $posts = $list->paginate($this->withStatus($matches, $status)
+            ->with('postCategory')
+            ->withCount('comments')
+            ->orderBy(match ($list->sortKey()) {
+                'title' => 'title',
+                'comments' => 'comments_count',
+                default => 'published_on',
+            }, $list->direction())
+            ->orderBy('title')
+            ->orderBy('id'));
+
+        return $list->lastPageRedirect($posts) ?? view('admin.posts.index', [
+            'posts' => $posts,
+            'list' => $list,
+            'categories' => PostCategory::query()->orderBy('name')->pluck('name', 'id'),
             'categoryId' => $categoryId,
             'status' => $status,
+            'statusCounts' => $statusCounts,
         ]);
+    }
+
+    /**
+     * @param  Builder<Post>  $query
+     * @return Builder<Post>
+     */
+    private function withStatus(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            '' => $query,
+            'published' => $query->published(),
+            default => $query->where('status', $status),
+        };
     }
 
     public function create(): RedirectResponse
@@ -68,7 +94,7 @@ class PostController extends Controller
         return redirect()->route('admin.posts.studio', $post);
     }
 
-    public function destroy(Post $post): RedirectResponse
+    public function destroy(Request $request, Post $post): RedirectResponse
     {
         $mediaIds = PostReference::query()
             ->where('post_id', $post->id)
@@ -80,7 +106,7 @@ class PostController extends Controller
         $this->deleteLibraryFiles($mediaIds, is_string($cover) ? $cover : null);
         $this->deleteFiles($paths);
 
-        return redirect()->route('admin.posts.index')->with('status', 'Blog article deleted.');
+        return redirect()->route('admin.posts.index', AdminList::from($request, self::SORTS, self::FILTERS)->parameters)->with('status', 'Blog article deleted.');
     }
 
     /**

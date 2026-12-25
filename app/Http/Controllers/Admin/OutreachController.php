@@ -7,61 +7,70 @@ use App\Models\OutreachIgnoredWarning;
 use App\Models\Post;
 use App\Models\Product;
 use App\Services\Outreach\PageQueue;
+use App\Support\AdminList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class OutreachController extends Controller
 {
-    public function index(Request $request, PageQueue $pages): View
+    private const SORTS = ['name'];
+
+    public function index(Request $request, PageQueue $pages): View|RedirectResponse
     {
+        $list = AdminList::from($request, self::SORTS, ['gap', 'show']);
         $gap = $request->string('gap')->toString();
         if (! array_key_exists($gap, PageQueue::GAPS)) {
             $gap = '';
         }
         $show = $request->string('show')->toString() === 'ignored' ? 'ignored' : 'open';
 
-        $open = [];
-        $ignored = [];
         $ignoredKeys = $this->ignoredKeys();
-        foreach ($pages->warnings() as $warning) {
-            $key = $warning['subject_type'].':'.$warning['subject_id'].':'.$warning['gap'];
-            if (isset($ignoredKeys[$key])) {
-                $ignored[] = $warning;
-            } else {
-                $open[] = $warning;
-            }
-        }
+        [$ignored, $open] = collect($pages->warnings())
+            ->filter(fn (array $warning): bool => $list->search === '' || mb_stripos($warning['name'], $list->search) !== false)
+            ->partition(fn (array $warning): bool => isset($ignoredKeys[$this->key($warning)]));
 
         $pool = $show === 'ignored' ? $ignored : $open;
-        $counts = [];
-        foreach ($pool as $warning) {
-            $counts[$warning['gap']] = ($counts[$warning['gap']] ?? 0) + 1;
-        }
-
-        $visible = [];
-        foreach ($pool as $warning) {
-            if ($gap === '' || $warning['gap'] === $gap) {
-                $visible[] = $warning;
-            }
-        }
-
-        $rule = PageQueue::RULES[$gap] ?? 'Each row is one warning. The number on a filter is how many rows it shows.';
-        $rule .= $show === 'ignored'
-            ? ' Restore puts a warning back on the open list.'
-            : ' Ignore a warning when the saved text should stay.';
+        $visible = $pool->when($gap !== '', fn (Collection $warnings) => $warnings->where('gap', $gap))->values();
+        $page = min(max(1, $request->integer('page', 1)), max(1, (int) ceil($visible->count() / $list->perPage)));
 
         return view('admin.outreach.pages', [
-            'warnings' => $visible,
-            'openCount' => count($open),
-            'ignoredCount' => count($ignored),
-            'counts' => $counts,
+            'warnings' => (new LengthAwarePaginator($visible->forPage($page, $list->perPage), $visible->count(), $list->perPage, $page, ['path' => $request->url()]))->withQueryString(),
+            'list' => $list,
+            'showCounts' => ['' => $open->count(), 'ignored' => $ignored->count()],
+            'counts' => $pool->countBy('gap')->all(),
             'gap' => $gap,
             'show' => $show,
             'gaps' => PageQueue::GAPS,
-            'rule' => $rule,
+            'rule' => PageQueue::RULES[$gap] ?? null,
         ]);
+    }
+
+    /**
+     * Ignore or restore several warnings at once. Each value is "type:id:problem".
+     */
+    public function bulk(Request $request, PageQueue $pages): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['ignore', 'restore'])],
+            'warnings' => ['required', 'array', 'max:'.max(AdminList::PAGE_SIZES)],
+            'warnings.*' => ['string'],
+        ], ['warnings.required' => 'Select at least one warning first.']);
+
+        $chosen = collect($pages->warnings())->filter(fn (array $warning): bool => in_array($this->key($warning), $data['warnings'], true));
+        foreach ($chosen as $warning) {
+            $row = ['subject_type' => $warning['subject_type'], 'subject_id' => $warning['subject_id'], 'gap' => $warning['gap']];
+            if ($data['action'] === 'ignore') {
+                OutreachIgnoredWarning::query()->firstOrCreate($row);
+            } else {
+                OutreachIgnoredWarning::query()->where($row)->delete();
+            }
+        }
+
+        return $this->redirectToList($request)->with('status', ($chosen->count() === 1 ? '1 warning' : $chosen->count().' warnings').($data['action'] === 'ignore' ? ' ignored.' : ' restored.'));
     }
 
     public function ignore(Request $request, PageQueue $pages): RedirectResponse
@@ -129,6 +138,14 @@ class OutreachController extends Controller
     }
 
     /**
+     * @param  array{subject_type: string, subject_id: int, gap: string}  $warning
+     */
+    private function key(array $warning): string
+    {
+        return $warning['subject_type'].':'.$warning['subject_id'].':'.$warning['gap'];
+    }
+
+    /**
      * @return array<string, true>
      */
     private function ignoredKeys(): array
@@ -148,6 +165,7 @@ class OutreachController extends Controller
         $gap = $request->string('return_gap')->toString();
 
         return redirect()->route('admin.outreach.index', array_filter([
+            ...array_diff_key(AdminList::from($request, self::SORTS)->parameters, ['sort' => true]),
             'show' => $show === 'ignored' ? 'ignored' : null,
             'gap' => array_key_exists($gap, PageQueue::GAPS) ? $gap : null,
         ]));

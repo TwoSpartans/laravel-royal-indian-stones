@@ -9,12 +9,6 @@
   }
   $heading = $byName['heading'] ?? ['max' => 160, 'value' => $defaults['heading']];
   $body = $byName['body'] ?? ['max' => 1200, 'value' => $defaults['body']];
-  $value = function (string $name) use ($byName, $section): string {
-      return old('copy.'.$section.'.'.$name, (string) ($byName[$name]['value'] ?? ''));
-  };
-  $invalid = function (string $name) use ($errors, $section): bool {
-      return $errors->has('copy.'.$section.'.'.$name);
-  };
   $cards = $group['items'];
   $cardCount = count($cards);
   $knownSlots = array_column($cards, 'slot');
@@ -43,195 +37,88 @@
   }
 @endphp
 
-<form id="home-panel-{{ $section }}" class="home-editor-form home-panel home-card{{ $openSection === $section ? ' is-open' : '' }}" method="post" enctype="multipart/form-data" action="{{ route('admin.home.update', $section) }}" data-home-panel="{{ $section }}"{!! $openAttributes !!} role="tabpanel" aria-labelledby="home-tab-{{ $section }}" autocomplete="off">
+<form id="home-panel-{{ $section }}" class="home-editor-form home-panel{{ $openSection === $section ? ' is-open' : '' }}" method="post" enctype="multipart/form-data" action="{{ route('admin.home.update', $section) }}" data-home-panel="{{ $section }}"{!! $openAttributes !!} role="tabpanel" aria-labelledby="home-tab-{{ $section }}" autocomplete="off">
   @csrf
   @method('PUT')
-  <div class="home-card-head">
-    <div class="home-card-title">
-      <span class="home-index">04</span>
-      <div>
-        <h2 id="home-stones-title">Natural Indian Stones</h2>
-        <p>{{ $group['intro'] }}</p>
-      </div>
-    </div>
-    <div class="home-card-tools">
-      <span class="home-order">{{ $cardCount }} {{ $cardCount === 1 ? 'item' : 'items' }} · Link validation</span>
-      <button class="home-btn home-btn-quiet" type="button" data-discard disabled>Discard</button>
-      <button class="home-btn home-btn-primary" type="submit" data-save>
-        <i class="bi bi-check2" aria-hidden="true"></i>
-        Save section
-      </button>
-    </div>
-  </div>
-
-  <div class="home-stones-body">
-    <section class="home-stones-intro" aria-label="Section introduction">
-      <div class="home-field">
-        <div class="home-field-label">
-          <label for="stones-heading">Heading</label>
+  <div class="ap-stack">
+    <x-admin.section title="Natural Indian Stones" :text="$group['intro']">
+      <x-admin.input label="Heading" :name="'copy['.$section.'][heading]'" id="stones-heading" :value="$heading['value']" :maxlength="$heading['max']" :placeholder="$defaults['heading']" data-field="heading" />
+      <x-admin.input label="Paragraph" :name="'copy['.$section.'][body]'" id="stones-body" :value="$body['value']" rows="4" :maxlength="$body['max']" :placeholder="$defaults['body']" data-field="body" />
+    </x-admin.section>
+    <section class="ap-card home-cards" aria-labelledby="home-stones-library-title">
+      <div class="ap-card-head">
+        <div>
+          <h2 id="home-stones-library-title">Stone application cards ({{ $cardCount }})</h2>
+          <p class="ap-help">These photos are used on the home page only.</p>
         </div>
-        <input class="home-input{{ $invalid('heading') ? ' is-invalid' : '' }}" id="stones-heading" name="copy[{{ $section }}][heading]" value="{{ $value('heading') }}" maxlength="{{ $heading['max'] }}" placeholder="{{ $defaults['heading'] }}" data-field="heading" @if($invalid('heading')) aria-invalid="true" aria-describedby="stones-heading-error" @endif>
-        @error('copy.'.$section.'.heading')
-          <p class="home-field-error" id="stones-heading-error">{{ $message }}</p>
-        @enderror
-      </div>
-      <div class="home-field">
-        <div class="home-field-label">
-          <label for="stones-body">Paragraph</label>
-          <span>Section introduction</span>
-        </div>
-        <textarea class="home-input home-stones-paragraph{{ $invalid('body') ? ' is-invalid' : '' }}" id="stones-body" name="copy[{{ $section }}][body]" rows="4" maxlength="{{ $body['max'] }}" placeholder="{{ $defaults['body'] }}" data-field="body" @if($invalid('body')) aria-invalid="true" aria-describedby="stones-body-error" @endif>{{ $value('body') }}</textarea>
-        @error('copy.'.$section.'.body')
-          <p class="home-field-error" id="stones-body-error">{{ $message }}</p>
-        @enderror
-      </div>
-    </section>
-
-    <section class="home-explore-gallery" aria-labelledby="home-stones-library-title">
-      <div class="home-explore-gallery-head">
-        <h3 id="home-stones-library-title">Stone application cards <span class="home-total">{{ $cardCount }} total</span></h3>
-        <div class="home-stone-search">
-          <label class="visually-hidden" for="stones-search">Search by application name or page</label>
-          <i class="bi bi-search" aria-hidden="true"></i>
-          <input class="home-input" id="stones-search" type="search" placeholder="Search by name or page" data-stone-search autocomplete="off">
+        <div class="ap-field">
+          <label class="ap-sr" for="stones-search">Search by name or page</label>
+          <input class="ap-input" id="stones-search" type="search" placeholder="Search by name or page" data-stone-search autocomplete="off">
         </div>
       </div>
-      @if($cards === [])
-        <p class="home-editor-empty">Nothing to show in this section yet.</p>
-      @else
-        <div class="home-explore-grid">
+      <div class="ap-card-body">
+        @if($cards === [])
+          <p>Nothing to show in this section yet.</p>
+        @endif
+        <div class="ap-gallery">
           @foreach($cards as $index => $item)
-            @php
-              $thumb = $picture($item['image']);
-              $photoState = $item['custom'] ? 'Homepage photograph' : ($thumb !== '' ? 'Original photograph' : 'No photograph');
-            @endphp
-            <article class="home-explore-card" data-stone-row="{{ $item['slot'] }}" data-stone-index="{{ $index }}" aria-labelledby="stone-card-{{ $item['slot'] }}">
-              @if($thumb !== '')
-                <img class="home-explore-thumb" src="{{ $thumb }}" alt="" width="640" height="480" data-stone-thumb>
-              @else
-                <img class="home-explore-thumb" alt="" width="640" height="480" data-stone-thumb hidden>
-              @endif
-              <div class="home-explore-card-body">
+            @php $thumb = $picture($item['image']); @endphp
+            <article class="ap-gallery-item" data-stone-row="{{ $item['slot'] }}" data-stone-index="{{ $index }}" aria-labelledby="stone-card-{{ $item['slot'] }}">
+              <div class="ap-photo-frame">
+                <img src="{{ $thumb }}" alt="" width="640" height="480" loading="lazy" data-stone-thumb @if($thumb === '') hidden @endif>
+              </div>
+              <div class="home-card-foot">
                 <div>
                   <h3 id="stone-card-{{ $item['slot'] }}" data-stone-name>{{ $item['heading'] }}</h3>
-                  <p class="home-explore-meta">
-                    <span data-stone-photo>{{ $photoState }}</span>
-                    <span aria-hidden="true"> · </span>
-                    <span data-stone-destination>{{ $item['url'] }}</span>
-                  </p>
+                  <p class="ap-help" data-stone-destination>{{ $item['url'] }}</p>
+                  <p class="ap-help" data-stone-photo>{{ $item['custom'] ? 'Home page photo' : ($thumb !== '' ? 'Original photo' : 'No photo') }}</p>
                 </div>
-                <button class="home-btn home-btn-quiet home-explore-edit" type="button" data-stone-edit="{{ $item['slot'] }}" aria-haspopup="dialog" aria-controls="home-stones-drawer" aria-expanded="false" aria-label="Edit {{ $item['heading'] }}">
-                  <i class="bi bi-pencil" aria-hidden="true"></i>
-                  Edit
-                </button>
+                <button class="ap-btn is-small" type="button" data-stone-edit="{{ $item['slot'] }}" aria-haspopup="dialog" aria-controls="home-stones-drawer" aria-expanded="false" aria-label="Edit {{ $item['heading'] }}">Edit</button>
               </div>
             </article>
           @endforeach
         </div>
-      @endif
-      <p class="home-stone-empty" data-stone-empty hidden>No applications match that search.</p>
-      <div class="home-explore-notes">
-        <p>The destination page must already exist before assigning this card.</p>
-        <p>Images shown on the home page only.</p>
+        <p data-stone-empty hidden>No card matches that search.</p>
       </div>
     </section>
 
-    <div class="home-stone-store" data-stone-store>
+    <div class="home-store" data-stone-store>
       @foreach($cards as $item)
         @php
           $frameSrc = $picture($item['image']);
-          $fallbackSrc = $picture($item['fallback']);
-          $titleValue = old('title.'.$section.'.'.$item['slot'], $item['name']);
-          $linkValue = old('link.'.$section.'.'.$item['slot'], $item['url']);
-          $altValue = old('alt.'.$section.'.'.$item['slot'], $item['alt']);
-          $titleInvalid = $errors->has('title.'.$section.'.'.$item['slot']);
-          $linkInvalid = $errors->has('link.'.$section.'.'.$item['slot']);
-          $altInvalid = $errors->has('alt.'.$section.'.'.$item['slot']);
-          $photoInvalid = $errors->has('photo.'.$section.'.'.$item['slot']);
           $useOriginal = old('restore.'.$section.'.'.$item['slot']);
-          $mustSubmit = $titleInvalid || $linkInvalid || $altInvalid || $photoInvalid || $errors->has('restore.'.$section.'.'.$item['slot']) || $useOriginal;
-          $frameState = $item['custom'] ? 'Homepage photograph' : ($frameSrc !== '' ? 'Original photograph' : 'No photograph');
+          $mustSubmit = $useOriginal || collect(['title', 'link', 'alt', 'photo', 'restore'])->contains(fn (string $field): bool => $errors->has($field.'.'.$section.'.'.$item['slot']));
         @endphp
-        <div class="home-stone-fields" data-stone-slot="{{ $item['slot'] }}" data-default-name="{{ $item['default_name'] }}" data-default-url="{{ $item['default_url'] }}" data-image="{{ $frameSrc }}" data-fallback="{{ $fallbackSrc }}" data-custom="{{ $item['custom'] ? '1' : '0' }}" data-must-submit="{{ $mustSubmit ? '1' : '0' }}">
-          <div class="home-photo">
-            <p class="home-photo-label">Current homepage image</p>
-            <div class="home-stone-frame">
-              @if($frameSrc !== '')
-                <img class="home-stone-preview" src="{{ $frameSrc }}" alt="{{ $altValue }}" data-photo-preview>
-              @else
-                <img class="home-stone-preview" alt="" data-photo-preview hidden>
-              @endif
-              <p class="home-photo-missing" data-photo-missing @if($frameSrc !== '') hidden @endif>No photograph yet</p>
-            </div>
-            <p class="home-photo-caption" data-photo-caption>{{ $frameState }}</p>
-            <div class="home-file">
-              <label class="home-file-btn" for="photo-{{ $section }}-{{ $item['slot'] }}">Replace photograph</label>
-              <input class="home-file-input{{ $photoInvalid ? ' is-invalid' : '' }}" id="photo-{{ $section }}-{{ $item['slot'] }}" name="photo[{{ $section }}][{{ $item['slot'] }}]" type="file" accept="image/jpeg,image/png,image/webp" data-field="photo" aria-describedby="photo-{{ $section }}-{{ $item['slot'] }}-help photo-{{ $section }}-{{ $item['slot'] }}-error" @if($photoInvalid) aria-invalid="true" @endif>
-            </div>
-            <p class="home-help" id="photo-{{ $section }}-{{ $item['slot'] }}-help">JPG, PNG, or WebP. Maximum 5 MB. The original photograph stays in place.</p>
-            <p class="home-file-name" data-file-name hidden></p>
-            <button class="home-text-btn" type="button" data-clear-photo hidden>Remove selected photograph</button>
-            <p class="home-field-error" id="photo-{{ $section }}-{{ $item['slot'] }}-error" data-file-error @unless($photoInvalid) hidden @endunless>@error('photo.'.$section.'.'.$item['slot']){{ $message }}@enderror</p>
-            @if($item['custom'])
-              <label class="home-check">
-                <input type="checkbox" name="restore[{{ $section }}][{{ $item['slot'] }}]" value="1" data-field="restore" @checked($useOriginal)>
-                Use the original photograph
-              </label>
-            @endif
-          </div>
-          <div class="home-field">
-            <div class="home-field-label">
-              <label for="title-{{ $section }}-{{ $item['slot'] }}">Name</label>
-            </div>
-            <input class="home-input{{ $titleInvalid ? ' is-invalid' : '' }}" id="title-{{ $section }}-{{ $item['slot'] }}" name="title[{{ $section }}][{{ $item['slot'] }}]" value="{{ $titleValue }}" maxlength="160" data-field="title" @if($titleInvalid) aria-invalid="true" aria-describedby="title-{{ $section }}-{{ $item['slot'] }}-error" @endif>
-            @error('title.'.$section.'.'.$item['slot'])
-              <p class="home-field-error" id="title-{{ $section }}-{{ $item['slot'] }}-error">{{ $message }}</p>
-            @enderror
-          </div>
-          <div class="home-field">
-            <div class="home-field-label">
-              <label for="link-{{ $section }}-{{ $item['slot'] }}">Page</label>
-            </div>
-            <input class="home-input{{ $linkInvalid ? ' is-invalid' : '' }}" id="link-{{ $section }}-{{ $item['slot'] }}" name="link[{{ $section }}][{{ $item['slot'] }}]" value="{{ $linkValue }}" maxlength="200" data-field="link" @if($linkInvalid) aria-invalid="true" aria-describedby="link-{{ $section }}-{{ $item['slot'] }}-error" @endif>
-            @error('link.'.$section.'.'.$item['slot'])
-              <p class="home-field-error" id="link-{{ $section }}-{{ $item['slot'] }}-error">{{ $message }}</p>
-            @enderror
-          </div>
-          <div class="home-field">
-            <div class="home-field-label">
-              <label for="alt-{{ $section }}-{{ $item['slot'] }}">Description</label>
-              <span>Read with the photograph</span>
-            </div>
-            <input class="home-input{{ $altInvalid ? ' is-invalid' : '' }}" id="alt-{{ $section }}-{{ $item['slot'] }}" name="alt[{{ $section }}][{{ $item['slot'] }}]" value="{{ $altValue }}" maxlength="180" data-field="alt" @if($altInvalid) aria-invalid="true" aria-describedby="alt-{{ $section }}-{{ $item['slot'] }}-error" @endif>
-            @error('alt.'.$section.'.'.$item['slot'])
-              <p class="home-field-error" id="alt-{{ $section }}-{{ $item['slot'] }}-error">{{ $message }}</p>
-            @enderror
-          </div>
+        <div class="ap-form" data-stone-slot="{{ $item['slot'] }}" data-default-name="{{ $item['default_name'] }}" data-default-url="{{ $item['default_url'] }}" data-image="{{ $frameSrc }}" data-fallback="{{ $picture($item['fallback']) }}" data-custom="{{ $item['custom'] ? '1' : '0' }}" data-must-submit="{{ $mustSubmit ? '1' : '0' }}">
+          @include('admin.home.photo', [
+              'slot' => $item['slot'],
+              'source' => $frameSrc,
+              'alt' => old('alt.'.$section.'.'.$item['slot'], $item['alt']),
+              'state' => $item['custom'] ? 'Home page photo' : ($frameSrc !== '' ? 'Original photo' : 'No photo'),
+              'note' => 'The original photo is kept.',
+              'custom' => $item['custom'],
+              'restoring' => (bool) $useOriginal,
+          ])
+          <x-admin.input label="Name" :name="'title['.$section.']['.$item['slot'].']'" :id="'title-'.$section.'-'.$item['slot']" :value="$item['name']" maxlength="160" data-field="title" />
+          <x-admin.input label="Page the card opens" :name="'link['.$section.']['.$item['slot'].']'" :id="'link-'.$section.'-'.$item['slot']" :value="$item['url']" maxlength="200" help="The page must already exist." data-field="link" />
+          <x-admin.input label="Photo description" :name="'alt['.$section.']['.$item['slot'].']'" :id="'alt-'.$section.'-'.$item['slot']" :value="$item['alt']" maxlength="180" help="Read aloud to visitors who cannot see the photo." data-field="alt" />
         </div>
       @endforeach
     </div>
   </div>
 
-  <dialog class="home-drawer" id="home-stones-drawer" data-stones-drawer aria-labelledby="home-stones-drawer-title">
-    <div class="home-drawer-head">
-      <div>
-        <p class="home-kicker">Stone application</p>
-        <h3 id="home-stones-drawer-title" data-stone-drawer-title tabindex="-1">Edit card</h3>
-      </div>
-      <button class="home-drawer-close" type="button" data-stone-drawer-close aria-label="Close">
-        <i class="bi bi-x-lg" aria-hidden="true"></i>
-      </button>
+  @include('admin.home.save', ['label' => $group['save']])
+
+  <dialog class="ap-dialog ap-drawer" id="home-stones-drawer" data-stones-drawer aria-labelledby="home-stones-drawer-title">
+    <div class="ap-dialog-bar">
+      <h2 id="home-stones-drawer-title" data-stone-drawer-title tabindex="-1">Edit card</h2>
+      <button class="ap-icon-btn" type="button" data-stone-drawer-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
     </div>
-    <div class="home-drawer-body" data-stone-mount></div>
-    <div class="home-drawer-foot">
-      <p>The destination page must already exist before assigning this card.</p>
-      <div class="home-drawer-actions">
-        <button class="home-btn home-btn-quiet" type="button" data-stone-drawer-cancel>Cancel</button>
-        <button class="home-btn home-btn-primary" type="submit" form="home-panel-{{ $section }}" data-drawer-save>
-          <i class="bi bi-check2" aria-hidden="true"></i>
-          Save
-        </button>
-      </div>
+    <div class="ap-drawer-body" data-stone-mount></div>
+    <div class="ap-dialog-foot">
+      <p class="ap-help">Saves the whole Natural Indian Stones tab.</p>
+      <button class="ap-btn" type="button" data-stone-drawer-cancel>Cancel</button>
+      <button class="ap-btn ap-btn-primary" type="submit" form="home-panel-{{ $section }}" data-drawer-save>Save</button>
     </div>
   </dialog>
 </form>

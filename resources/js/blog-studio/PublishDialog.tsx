@@ -77,7 +77,7 @@ export default function PublishDialog(props: Props) {
           <section className="studio-stack" aria-labelledby="republish-heading">
             <h3 id="republish-heading" className="studio-subhead">Republish</h3>
             <p className="studio-hint">
-              Live since {status.publishedAtLabel} {bootstrap.timezone.label}. Readers still see that version.
+              {status.publishedAtLabel ? `Live since ${status.publishedAtLabel} ${bootstrap.timezone.label}. ` : 'This article is live. '}Readers still see that version.
               Republishing replaces it with this draft.
             </p>
             <button

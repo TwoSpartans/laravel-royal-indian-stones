@@ -1,49 +1,58 @@
-@extends('admin.layout')
+<x-admin.layout title="Newsletter" description="Email addresses people gave you on the website.">
+  <x-slot:actions>
+    <p class="ap-help" role="status" data-copy-note></p>
+    <a class="ap-btn" href="{{ route('admin.newsletter.addresses') }}" data-copy-list="All addresses copied."><i class="bi bi-clipboard" aria-hidden="true"></i> Copy all addresses</a>
+  </x-slot:actions>
 
-@section('pageTitle', 'Newsletter')
-@section('pageDescription', 'Email addresses collected from the site.')
+  <x-admin.alert>
+    Put this link at the end of every newsletter you send: <a href="{{ route('newsletter.unsubscribe') }}">{{ route('newsletter.unsubscribe') }}</a>
+    <p>People who unsubscribe leave this list, so copy the addresses again before each mailing.</p>
+  </x-admin.alert>
 
-@section('content')
-<div class="alert alert-info mt-4">
-  <p class="mb-1">Put this link at the end of every newsletter you send: <a href="{{ route('newsletter.unsubscribe') }}">{{ route('newsletter.unsubscribe') }}</a></p>
-  <p class="mb-0">People who unsubscribe are removed from this list. Copy the list again before each mailing, and do not use an old copy.</p>
-</div>
-<div class="my-4 d-flex justify-content-end">
-  <input type="search" id="searchInput" class="form-control admin-search" placeholder="Search email...">
-</div>
-<div class="table-responsive shadow-sm rounded">
-  <table class="table table-bordered table-hover table-striped align-middle text-center">
-    <thead class="table-dark">
-      <tr><th style="width: 10%">#</th><th>Email Address</th><th style="width: 15%">Action</th></tr>
-    </thead>
-    <tbody id="newsletterTable">
-      @forelse($subscribers as $subscriber)
-        <tr>
-          <td><span class="badge bg-secondary">{{ $loop->iteration }}</span></td>
-          <td class="text-start ps-3">{{ $subscriber->email }}</td>
-          <td>
-            <form method="post" action="{{ route('admin.newsletter.destroy', $subscriber) }}" onsubmit="return confirm('Are you sure you want to delete this email?')">
-              @csrf
-              @method('DELETE')
-              <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash-fill me-1"></i> Delete</button>
-            </form>
-          </td>
-        </tr>
-      @empty
-        <tr><td colspan="3" class="text-muted py-4">No email addresses found.</td></tr>
-      @endforelse
-    </tbody>
-  </table>
-</div>
-@endsection
+  <div class="ap-card">
+    <form class="ap-filters" method="get" action="{{ route('admin.newsletter') }}" role="search" aria-label="Subscribers">
+      <x-admin.field class="is-wide" label="Email address" name="q" id="subscriber-search">
+        <input class="ap-input" id="subscriber-search" type="search" name="q" value="{{ $list->search }}" maxlength="100">
+      </x-admin.field>
+      <x-admin.list-options :list="$list" :sorts="['-joined' => 'Newest first', 'joined' => 'Oldest first', 'email' => 'Email, A to Z', '-email' => 'Email, Z to A']" />
+      @if($list->search !== '')<a class="ap-btn ap-btn-quiet" href="{{ route('admin.newsletter') }}">Reset filters</a>@endif
+    </form>
 
-@push('scripts')
-<script>
-document.getElementById('searchInput').addEventListener('keyup', function () {
-  const term = this.value.toLowerCase();
-  document.querySelectorAll('#newsletterTable tr').forEach(function (row) {
-    row.hidden = term !== '' && !row.textContent.toLowerCase().includes(term);
-  });
-});
-</script>
-@endpush
+    <x-admin.list-summary :total="$subscribers->total()" one="subscriber" many="subscribers" :selectable="false" />
+
+    @if($subscribers->isEmpty())
+      @if($list->search !== '')
+        <x-admin.empty icon="search" title="No address matched." text="Try part of the address, such as the name before the @ sign." />
+      @else
+        <x-admin.empty icon="envelope-paper" title="No subscribers yet" text="Addresses from the newsletter form on your website will appear here." />
+      @endif
+    @else
+      <div class="ap-table-wrap">
+        <table class="ap-table">
+          <caption class="ap-sr">Subscribers</caption>
+          <thead>
+            <tr>
+              <x-admin.sort key="email" :sort="$list->sort">Email address</x-admin.sort>
+              <x-admin.sort key="joined" :sort="$list->sort" newest-first>Joined</x-admin.sort>
+              <th scope="col"><span class="ap-sr">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($subscribers as $subscriber)
+              <tr>
+                <td class="is-lead"><strong class="ap-item-subject">{{ $subscriber->email }}</strong></td>
+                <td data-label="Joined" class="is-date"><x-admin.time :at="$subscriber->created_at" /></td>
+                <td>
+                  <div class="ap-row-actions">
+                    <x-admin.delete :action="route('admin.newsletter.destroy', [$subscriber, ...$list->parameters])" :label="'Delete '.$subscriber->email" :title="'Delete '.$subscriber->email.'?'" text="This address will no longer be on your mailing list. This cannot be undone." confirm="Delete address" />
+                  </div>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+      {{ $subscribers->links('admin.partials.pagination') }}
+    @endif
+  </div>
+</x-admin.layout>

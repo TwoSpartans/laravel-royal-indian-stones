@@ -7,6 +7,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\SitemapExclusion;
 use App\Models\SitemapRun;
 use App\Models\User;
 use App\Services\Sitemap\SitemapCatalog;
@@ -294,6 +295,37 @@ class SitemapTest extends TestCase
                 && str_contains($request->url(), 'sitemap.xml')
                 && $request->hasHeader('Authorization', 'Bearer token-value');
         });
+    }
+
+    public function test_admin_filters_the_sitemap_history_and_the_left_out_addresses(): void
+    {
+        foreach (['success' => 'Everything written.', 'failed' => 'The disk was full.'] as $status => $message) {
+            SitemapRun::query()->create([
+                'trigger' => 'manual',
+                'status' => $status,
+                'message' => $message,
+                'started_at' => now(),
+                'finished_at' => now(),
+            ]);
+        }
+        SitemapExclusion::query()->insert([
+            ['sitemap_group' => 'products', 'loc' => 'https://example.com/hidden-stone', 'reason' => 'Hidden', 'recorded_at' => now()],
+            ['sitemap_group' => 'pages', 'loc' => 'https://example.com/thank-you', 'reason' => 'Private', 'recorded_at' => now()],
+        ]);
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('admin.sitemap.history', ['result' => 'failed']))
+            ->assertOk()
+            ->assertSee('The disk was full.')
+            ->assertViewHas('runs', fn ($runs): bool => $runs->pluck('status')->unique()->all() === ['failed']);
+        $this->get(route('admin.sitemap.exclusions', ['group' => 'products']))
+            ->assertOk()
+            ->assertSee('hidden-stone')
+            ->assertDontSee('thank-you');
+        $this->get(route('admin.sitemap.exclusions', ['q' => 'thank']))
+            ->assertOk()
+            ->assertSee('thank-you')
+            ->assertDontSee('hidden-stone');
     }
 
     private function product(string $slug, bool $published, ?Category $category = null): Product
