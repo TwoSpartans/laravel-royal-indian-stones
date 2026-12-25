@@ -150,7 +150,7 @@ class SiteController extends Controller
             return view('about', [
                 'active' => 'about',
                 'title' => 'About Us | Royal Indian Stones',
-                'description' => 'Royal Indian Stones is part of the Royal Indian Exports Group, a certified manufacturer, exporter, and factory owner of natural stone.',
+                'description' => config('company.summary'),
                 'shareImage' => asset('assets/img/about.jpg'),
             ]);
         }
