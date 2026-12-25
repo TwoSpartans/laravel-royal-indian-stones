@@ -4,6 +4,10 @@
 @section('pageDescription', 'Email addresses collected from the site.')
 
 @section('content')
+<div class="alert alert-info mt-4">
+  <p class="mb-1">Put this link at the end of every newsletter you send: <a href="{{ route('newsletter.unsubscribe') }}">{{ route('newsletter.unsubscribe') }}</a></p>
+  <p class="mb-0">People who unsubscribe are removed from this list. Copy the list again before each mailing, and do not use an old copy.</p>
+</div>
 <div class="my-4 d-flex justify-content-end">
   <input type="search" id="searchInput" class="form-control admin-search" placeholder="Search email...">
 </div>

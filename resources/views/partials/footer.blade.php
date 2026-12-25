@@ -4,6 +4,7 @@
       <div class="row">
         <div class="col-lg-5 col-md-6 footer-contact">
           <h4>ROYAL INDIAN EXPORTS</h4>
+          <p class="footer-brand">{{ config('company.brand_statement') }}</p>
           <p>
             Rajpurohit Bhawan <br>
             Plot-17, Golf Course Road, Air Force<br>
@@ -39,7 +40,7 @@
         </div>
         <div class="col-lg-3 col-md-6 footer-newsletter">
           <h4>Join Our Newsletter</h4>
-          <p>We don’t do mail to spam and your mail id is very confidential.</p>
+          <p>New stones and stock offers by email. No spam. <a href="{{ route('newsletter.unsubscribe') }}">Unsubscribe any time</a>.</p>
           <form id="newsletter_form" action="{{ route('newsletter.store') }}" method="post">
             @csrf
             <label class="visually-hidden" for="email_address">Email address</label>
