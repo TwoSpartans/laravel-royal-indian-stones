@@ -15,9 +15,12 @@ use Illuminate\View\View;
 
 class MfaController extends Controller
 {
-    public function setup(Request $request, Totp $totp): View
+    public function setup(Request $request, Totp $totp): View|RedirectResponse
     {
         $user = $this->privileged($request);
+        if ($this->mustPassChallenge($request, $user)) {
+            return redirect()->route('portal.mfa.challenge');
+        }
         if (! is_string($request->session()->get('portal.mfa_pending'))) {
             $request->session()->put('portal.mfa_pending', $totp->generateSecret());
         }
@@ -33,6 +36,9 @@ class MfaController extends Controller
     public function confirm(Request $request, Totp $totp, RecordAccess $events, AuditWriter $audit): RedirectResponse
     {
         $user = $this->privileged($request);
+        if ($this->mustPassChallenge($request, $user)) {
+            return redirect()->route('portal.mfa.challenge');
+        }
         $data = $request->validate([
             'code' => ['required', 'digits:6'],
         ]);
@@ -101,6 +107,15 @@ class MfaController extends Controller
         abort_unless($user instanceof User && $user->requiresMfa(), 403);
 
         return $user;
+    }
+
+    /**
+     * An account with a confirmed authenticator proves it before replacing it.
+     */
+    private function mustPassChallenge(Request $request, User $user): bool
+    {
+        return $user->mfa_confirmed_at !== null
+            && (int) $request->session()->get('portal.mfa_user') !== $user->id;
     }
 
     private function consumeRecoveryCode(User $user, string $code): bool

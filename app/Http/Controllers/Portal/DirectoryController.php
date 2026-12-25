@@ -19,6 +19,7 @@ use App\Models\Shift;
 use App\Models\User;
 use App\Models\WorkLocation;
 use App\Services\Portal\AuditWriter;
+use App\Services\Portal\LeaveBalances;
 use App\Services\Portal\ProvisionEmployee;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,6 +82,8 @@ class DirectoryController extends PortalController
         $role = PortalRole::from($data['portal_role']);
         abort_unless($this->access->canAssignRole($actor, $role), 403);
 
+        $data = $this->limitSections($actor, $role, $data);
+
         $result = $provision->invite($actor, $data, $role, $request->ip());
         $status = $result['mailed']
             ? 'Invitation created and sent through the configured mailer.'
@@ -92,7 +95,7 @@ class DirectoryController extends PortalController
             ->with('invitation_url', $result['url']);
     }
 
-    public function show(Request $request, int $member): View
+    public function show(Request $request, int $member, LeaveBalances $balances): View
     {
         $actor = $this->actor($request);
         $person = $this->person($actor, $member);
@@ -106,7 +109,7 @@ class DirectoryController extends PortalController
                 : collect(),
             'checklist' => OnboardingItem::query()->where('user_id', $person->id)->orderBy('id')->get(),
             'changes' => EmploymentChange::query()->with('actor')->where('user_id', $person->id)->latest()->limit(20)->get(),
-            'balance' => LeaveBalance::query()->with('type')->where('user_id', $person->id)->where('year', (int) now()->year)->whereHas('type', fn ($query) => $query->where('is_active', true))->first(),
+            'balance' => $balances->current($person),
             'salary' => $this->access->canViewSensitive($actor, $person)
                 ? SalaryStructure::query()->where('user_id', $person->id)->orderByDesc('effective_on')->first()
                 : null,
@@ -137,6 +140,7 @@ class DirectoryController extends PortalController
         $role = PortalRole::from($data['portal_role']);
         abort_unless($person->portal_role === $role || $this->access->canAssignRole($actor, $role), 403);
         abort_if($person->portal_role === PortalRole::Employer && $role !== PortalRole::Employer, 403);
+        $data = $this->limitSections($actor, $role, $data);
 
         DB::transaction(function () use ($actor, $person, $data, $role, $audit, $request): void {
             $profile = $person->profile;
@@ -220,8 +224,7 @@ class DirectoryController extends PortalController
     {
         $actor = $this->actor($request);
         $person = $this->person($actor, $member);
-        abort_unless($this->access->canAdminister($actor) && $actor->canOpenPortalSection('people'), 403);
-        abort_if($person->portal_role?->isManagerLevel() === true && $actor->portal_role?->isCompanyAdmin() !== true, 403);
+        abort_unless($this->access->canEditEmployment($actor, $person), 403);
 
         $person->forceFill(['deactivated_at' => null])->save();
         $person->profile?->forceFill(['employment_status' => EmploymentStatus::Active])->save();
@@ -358,8 +361,8 @@ class DirectoryController extends PortalController
     public function balance(Request $request, int $member, AuditWriter $audit): RedirectResponse
     {
         $actor = $this->actor($request);
-        abort_unless($this->access->canAdminister($actor) && $actor->canOpenPortalSection('people'), 403);
         $person = $this->person($actor, $member);
+        abort_unless($this->access->canEditEmployment($actor, $person), 403);
         $data = $request->validate([
             'leave_type_id' => ['required', 'integer', 'exists:leave_types,id'],
             'allocated' => ['required', 'numeric', 'min:0', 'max:365'],
@@ -458,6 +461,26 @@ class DirectoryController extends PortalController
             unset($data['email']);
             $data['email'] = strtolower($request->string('email')->toString());
         }
+
+        return $data;
+    }
+
+    /**
+     * A manager cannot open a section for another manager that is closed on their own account.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function limitSections(User $actor, PortalRole $role, array $data): array
+    {
+        if ($actor->portal_role?->isCompanyAdmin() || ! $role->isManagerLevel()) {
+            return $data;
+        }
+
+        $data['visible_sections'] = array_values(array_filter(
+            $data['visible_sections'] ?? array_keys(config('portal.manager_sections')),
+            fn (string $section): bool => $actor->canOpenPortalSection($section),
+        ));
 
         return $data;
     }

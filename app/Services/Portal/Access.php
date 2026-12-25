@@ -91,11 +91,21 @@ class Access
             return $this->isActive($actor);
         }
 
-        return $this->canAdminister($actor) && $subject->portal_role !== null;
+        return $this->canAdminister($actor)
+            && $actor->canOpenPortalSection('people')
+            && $subject->portal_role !== null
+            && ($subject->portal_role !== PortalRole::Employer || $this->role($actor)?->isCompanyAdmin() === true);
     }
 
+    /**
+     * Only the employer edits a manager, HR, or employer record. A manager edits employees, never their own record.
+     */
     public function canEditEmployment(User $actor, User $subject): bool
     {
+        if ($this->role($actor)?->isCompanyAdmin() !== true && ($actor->is($subject) || $subject->portal_role !== PortalRole::Employee)) {
+            return false;
+        }
+
         return $this->canAdminister($actor) && $actor->canOpenPortalSection('people') && $subject->portal_role !== null && $this->canViewUser($actor, $subject);
     }
 

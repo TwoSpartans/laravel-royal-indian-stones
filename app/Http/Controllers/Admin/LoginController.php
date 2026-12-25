@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,8 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        $mayEnter = fn (User $user): bool => $user->is_site_admin && $user->deactivated_at === null;
+        if (! Auth::attemptWhen($credentials, $mayEnter, $request->boolean('remember'))) {
             return back()->withErrors(['email' => 'Those details do not match our records.'])->onlyInput('email');
         }
 

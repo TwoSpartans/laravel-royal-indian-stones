@@ -21,7 +21,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     protected $attributes = [
-        'is_site_admin' => true,
+        'is_site_admin' => false,
         'timezone' => 'Asia/Kolkata',
     ];
 
