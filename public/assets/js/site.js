@@ -65,16 +65,27 @@
     document.addEventListener('click', () => { if (!searchPanel.hidden) setSearchOpen(false); });
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !searchPanel.hidden) setSearchOpen(false); });
   }
+  // Returns a message when the chosen files are too many or too large, or an empty string.
+  window.risFileProblem = (input) => {
+    const files = [...input.files], most = Number(input.dataset.maxFiles), megabytes = Number(input.dataset.maxMegabytes);
+    if (files.length > most) return 'You can attach up to '+most+' files.';
+    const large = files.find((file) => file.size > megabytes * 1048576);
+    return large ? large.name+' is too large. Each file must be '+megabytes+' MB or smaller.' : '';
+  };
+  const textFields = (form) => [...new FormData(form)].filter(([, value]) => typeof value === 'string');
   async function postForm(form, status, label) {
     if (form.dataset.submitting === 'true' || !form.reportValidity()) return;
+    const files = form.querySelector('input[type="file"]'), problem = files ? window.risFileProblem(files) : '';
+    if (problem) { status.textContent = problem; status.className = 'form-status is-error'; files.focus(); return; }
+    const upload = Boolean(files && files.files.length);
     form.dataset.submitting = 'true';
     const button = form.querySelector('[type="submit"]'), previous = button.innerHTML;
     button.disabled = true; button.textContent = 'Sending…';
     status.textContent = 'Sending your '+label+'…'; status.className = 'form-status';
     form.setAttribute('aria-busy', 'true');
-    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 20000);
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), upload ? 180000 : 20000);
     try {
-      const response = await fetch(form.action, { method:'POST', body:new URLSearchParams(new FormData(form)), headers:{Accept:'application/json'}, signal:controller.signal });
+      const response = await fetch(form.action, { method:'POST', body:upload ? new FormData(form) : new URLSearchParams(textFields(form)), headers:{Accept:'application/json'}, signal:controller.signal });
       if(!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('Unexpected server response');
       const result = await response.json();
       if(!response.ok || !result.ok) {
@@ -82,7 +93,7 @@
         track(label === 'enquiry' ? 'enquiry_error' : 'newsletter_error',{reason:'server',status_code:response.status}); return;
       }
       status.textContent = result.message; status.classList.add('is-success');
-      track(label === 'enquiry' ? 'enquiry_success' : 'newsletter_success',{product_id:document.body.dataset.enquiryProduct || ''}); form.reset();
+      track(label === 'enquiry' ? 'enquiry_success' : 'newsletter_success',{product_id:document.body.dataset.enquiryProduct || ''}); form.reset(); if (label === 'enquiry') status.focus();
     } catch (error) {
       status.textContent = error.name === 'AbortError' ? 'The request timed out. It may have reached us; please contact us by email before resubmitting.' : 'Unable to connect. Your details are still here. Please try again or email info@royalindianstones.com.'; status.classList.add('is-error');
       track(label === 'enquiry' ? 'enquiry_error' : 'newsletter_error',{reason:error.name === 'AbortError' ? 'timeout' : 'network'});
@@ -98,15 +109,8 @@
   };
   if(contact) {
     bindEnquiry(contact,'contact_status');
-    const params = new URLSearchParams(location.search), productId = params.get('product'), project = params.get('project');
-    if(project && project.length <= 180) document.getElementById('subject').value='Project enquiry: '+project;
-    if(productId && /^[a-z0-9-]+$/i.test(productId)) {
-      fetch('/catalogue/products.json').then(r=>{if(!r.ok)throw new Error('Catalogue unavailable');return r.json();}).then(products=>{
-        const product=products.find(p=>p.id===productId);if(!product)return;
-        for(const [id,value] of [['product',product.name],['subject','Quotation: '+product.name]]) {document.getElementById(id).value=value;document.getElementById(id).defaultValue=value;}
-        document.getElementById('selected_product_name').textContent=product.name;document.getElementById('selected_product_link').href=product.url;document.getElementById('selected_product').hidden=false;document.body.dataset.enquiryProduct=product.id;
-      }).catch(()=>{document.getElementById('contact_status').textContent='Please enter the stone name in your enquiry; product details could not be loaded.';});
-    }
+    const productId = new URLSearchParams(location.search).get('product');
+    if(productId && /^[a-z0-9_-]+$/i.test(productId)) document.body.dataset.enquiryProduct = productId;
   }
   if(homeEnquiry) bindEnquiry(homeEnquiry,'home_enquiry_status');
   const newsletter=document.getElementById('newsletter_form');

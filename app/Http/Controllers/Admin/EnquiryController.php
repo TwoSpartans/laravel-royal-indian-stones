@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\EnquiryStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Enquiry;
+use App\Models\EnquiryAttachment;
 use App\Services\EnquiryRemover;
 use App\Support\AdminList;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EnquiryController extends Controller
 {
@@ -26,7 +28,7 @@ class EnquiryController extends Controller
         $state = in_array($request->query('state'), ['new', 'handled'], true) ? $request->query('state') : '';
 
         $matches = Enquiry::query()->messages()
-            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['reference', 'name', 'email', 'subject', 'message', 'product'], $list->search));
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['reference', 'name', 'company_name', 'email', 'phone', 'subject', 'message', 'product'], $list->search));
         $newCount = (clone $matches)->where('status', EnquiryStatus::New)->count();
         $total = (clone $matches)->count();
 
@@ -48,7 +50,7 @@ class EnquiryController extends Controller
     {
         abort_if($enquiry->isBulk(), 404);
 
-        return view('admin.enquiries.show', ['enquiry' => $enquiry]);
+        return view('admin.enquiries.show', ['enquiry' => $enquiry->load('attachments')]);
     }
 
     public function update(Request $request, Enquiry $enquiry): RedirectResponse
@@ -92,6 +94,14 @@ class EnquiryController extends Controller
         $remover->delete(new Collection([$enquiry]));
 
         return $this->backToList($request)->with('status', 'Message deleted.');
+    }
+
+    public function download(Enquiry $enquiry, EnquiryAttachment $attachment): StreamedResponse
+    {
+        abort_if($enquiry->isBulk(), 404);
+        abort_unless($attachment->enquiry_id === $enquiry->id, 404);
+
+        return $attachment->download();
     }
 
     /**

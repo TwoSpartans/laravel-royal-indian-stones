@@ -1,20 +1,11 @@
+Reference: {!! $enquiry->reference !!}
 Name: {!! $enquiry->name !!}
 Email: {!! $enquiry->email !!}
-@if($enquiry->product)
-Product: {!! $enquiry->product !!}
-@endif
-@if($enquiry->quantity)
-Quantity: {!! $enquiry->quantity !!}
-@endif
-@if($enquiry->dimensions)
-Dimensions: {!! $enquiry->dimensions !!}
-@endif
-@if($enquiry->finish)
-Finish: {!! $enquiry->finish !!}
-@endif
-@if($enquiry->destination)
-Destination: {!! $enquiry->destination !!}
-@endif
+@foreach($enquiry->details() as $label => $value)
+{!! $label !!}: {!! $value !!}
+@endforeach
 
 Requirements:
-{!! $enquiry->message !!}
+{!! $enquiry->requirements() !!}
+
+Open it in the admin panel: {!! route('admin.enquiries.show', $enquiry) !!}

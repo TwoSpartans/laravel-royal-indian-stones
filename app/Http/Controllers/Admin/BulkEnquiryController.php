@@ -17,7 +17,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -169,9 +168,8 @@ class BulkEnquiryController extends Controller
     {
         abort_unless($enquiry->isBulk(), 404);
         abort_unless($attachment->enquiry_id === $enquiry->id, 404);
-        abort_unless(Storage::exists($attachment->path), 404);
 
-        return Storage::download($attachment->path, $attachment->original_name);
+        return $attachment->download();
     }
 
     /**

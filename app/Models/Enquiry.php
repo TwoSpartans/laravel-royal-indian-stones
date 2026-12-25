@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'quantity_unit',
     'destination_port',
     'project_requirements',
+    'target_date',
 ])]
 class Enquiry extends Model
 {
@@ -48,6 +49,7 @@ class Enquiry extends Model
             'status' => EnquiryStatus::class,
             'quotation_status' => QuotationStatus::class,
             'follow_up_status' => FollowUpStatus::class,
+            'target_date' => 'date',
         ];
     }
 
@@ -70,6 +72,57 @@ class Enquiry extends Model
     public function isBulk(): bool
     {
         return $this->inquiry_type === self::BULK;
+    }
+
+    /**
+     * What the buyer is told on screen after sending the form.
+     */
+    public function confirmation(): string
+    {
+        return 'Thank you. We have received your enquiry. Your reference is '.$this->reference.'. We will reply to '.$this->email.'.'
+            .self::replyTimeSentence();
+    }
+
+    /**
+     * The usual reply time, or nothing while it is not set in the admin panel.
+     */
+    public static function replyTimeSentence(): string
+    {
+        $replyTime = rtrim((string) CompanySetting::current()->reply_time, '. ');
+
+        return $replyTime === '' ? '' : ' We usually reply '.$replyTime.'.';
+    }
+
+    /**
+     * Everything the buyer wrote, without repeating the same text.
+     */
+    public function requirements(): string
+    {
+        return collect([$this->project_requirements, $this->message])->filter()->unique()->implode("\n\n");
+    }
+
+    /**
+     * The filled-in details of the request, as listed in emails.
+     *
+     * @return array<string, string>
+     */
+    public function details(): array
+    {
+        return array_filter([
+            'Company' => (string) $this->company_name,
+            'Phone or WhatsApp' => trim($this->phone_country_code.' '.$this->phone),
+            'Stone' => (string) $this->product,
+            'Form' => (string) $this->product_form,
+            'Dimensions' => (string) $this->dimensions,
+            'Thickness' => (string) $this->thickness,
+            'Finish' => (string) $this->finish,
+            'Size grade' => (string) $this->size_grade,
+            'Quantity' => trim($this->quantity.' '.$this->quantity_unit),
+            'Destination' => (string) $this->destination,
+            'Port or delivery location' => (string) $this->destination_port,
+            'Date needed' => (string) $this->target_date?->format('j F Y'),
+            'Files' => $this->attachments->pluck('original_name')->implode(', '),
+        ], filled(...));
     }
 
     public static function attachmentDirectory(int $id): string

@@ -2,29 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EnquiryStatus;
 use App\Http\Requests\StoreBulkEnquiryRequest;
 use App\Mail\EnquiryAdminReceived;
-use App\Mail\EnquiryBuyerReceived;
 use App\Models\Enquiry;
 use App\Models\Product;
-use App\Services\ReferenceGenerator;
+use App\Services\EnquiryRecorder;
+use App\Support\EnquiryLimit;
 use App\Support\FormResponse;
-use App\Support\OutboundMail;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class BulkEnquiryController extends Controller
 {
-    public function store(StoreBulkEnquiryRequest $request, ReferenceGenerator $references): Response
+    public function store(StoreBulkEnquiryRequest $request, EnquiryRecorder $recorder): Response
     {
-        $key = 'bulk-enquiry:'.$request->ip();
-        if (RateLimiter::tooManyAttempts($key, 1)) {
-            return FormResponse::make(false, 'Please wait 30 seconds before sending another request.', 429)
-                ->header('Retry-After', (string) RateLimiter::availableIn($key));
+        if ($refusal = EnquiryLimit::refusal('bulk-enquiry')) {
+            return $refusal;
         }
 
         $data = $request->safe()->except(['attachments', 'website']);
@@ -41,10 +34,8 @@ class BulkEnquiryController extends Controller
             $message = $requirements !== '' ? $requirements : 'Bulk and export quotation request.';
         }
 
-        $enquiry = Enquiry::query()->create([
-            'reference' => $references->next('INQ'),
+        $attributes = [
             'inquiry_type' => Enquiry::BULK,
-            'status' => EnquiryStatus::New,
             'quotation_status' => 'not_started',
             'follow_up_status' => 'none',
             'name' => $data['name'],
@@ -66,39 +57,20 @@ class BulkEnquiryController extends Controller
             'quantity_unit' => $data['quantity_unit'] ?? null,
             'destination_port' => $data['destination_port'] ?? null,
             'project_requirements' => $requirements !== '' ? $requirements : null,
-        ]);
+            'target_date' => $data['target_date'] ?? null,
+        ];
 
-        foreach ($request->file('attachments', []) as $file) {
-            if ($file instanceof UploadedFile) {
-                $path = $file->store(Enquiry::attachmentDirectory($enquiry->id));
-                $enquiry->attachments()->create([
-                    'path' => $path,
-                    'original_name' => $file->getClientOriginalName(),
-                    'mime' => $file->getClientMimeType(),
-                    'size' => $file->getSize() ?: 0,
-                ]);
-            }
+        try {
+            $enquiry = $recorder->record($attributes, $request->file('attachments', []));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return FormResponse::make(false, FormResponse::NOT_SAVED, 500);
         }
 
-        RateLimiter::hit($key, 30);
+        EnquiryLimit::count('bulk-enquiry');
+        $recorder->notify($enquiry, new EnquiryAdminReceived($enquiry));
 
-        defer(function () use ($enquiry): void {
-            if (! OutboundMail::canSend()) {
-                return;
-            }
-
-            foreach ([
-                [(string) config('mail.enquiry_address'), new EnquiryAdminReceived($enquiry)],
-                [$enquiry->email, new EnquiryBuyerReceived($enquiry)],
-            ] as [$address, $message]) {
-                try {
-                    Mail::to($address)->send($message);
-                } catch (Throwable $exception) {
-                    report($exception);
-                }
-            }
-        });
-
-        return FormResponse::make(true, 'Your inquiry has been received. Reference '.$enquiry->reference.'.');
+        return FormResponse::make(true, $enquiry->confirmation());
     }
 }

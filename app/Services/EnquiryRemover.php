@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Enquiry;
+use App\Models\EnquiryAttachment;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,7 +22,7 @@ class EnquiryRemover
 
         foreach ($enquiries as $enquiry) {
             $directory = Enquiry::attachmentDirectory($enquiry->id);
-            if (! Storage::deleteDirectory($directory)) {
+            if (! Storage::disk(EnquiryAttachment::DISK)->deleteDirectory($directory)) {
                 Log::warning('The files of a deleted enquiry could not be removed.', ['directory' => $directory]);
             }
         }

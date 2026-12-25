@@ -80,7 +80,7 @@ class ContentAndAdminTest extends TestCase
         $this->get('/aboutus.html')->assertRedirect('/aboutus');
         $this->get('/packaging-type-tiles')->assertOk()->assertSee('wooden crates');
         $this->get('/project-gallery')->assertOk()->assertSee('Discuss a similar project');
-        $this->get('/contact?project=Wall%20Decoration%20Project')->assertOk()->assertSee('Project enquiry: Wall Decoration Project');
+        $this->get('/contact?project=Wall%20Decoration%20Project')->assertOk()->assertSee('name="project" value="Wall Decoration Project"', false);
         $this->get('/faq')->assertOk()->assertSee('How to Order ?');
         $this->get('/blog')->assertOk()->assertSee('Indian Black Basalt');
         $this->get('/blog-indian-black-basalt-240122')->assertOk()->assertSee('Deccan Plateau');

@@ -4,7 +4,7 @@
     <div class="ap-stack">
       <section class="ap-card" aria-labelledby="request-title">
         <div class="ap-card-head"><h2 id="request-title">What the buyer needs</h2></div>
-        <div class="ap-card-body"><p class="ap-prose">{{ $enquiry->project_requirements ?: $enquiry->message }}</p></div>
+        <div class="ap-card-body"><p class="ap-prose">{{ $enquiry->requirements() }}</p></div>
         <dl class="ap-facts is-wide">
           <x-admin.fact label="Product">{{ $enquiry->product }}</x-admin.fact>
           <x-admin.fact label="Form">{{ $enquiry->product_form }}</x-admin.fact>
@@ -15,17 +15,9 @@
           <x-admin.fact label="Quantity">{{ trim($enquiry->quantity.' '.$enquiry->quantity_unit) }}</x-admin.fact>
           <x-admin.fact label="Destination">{{ $enquiry->destination }}</x-admin.fact>
           <x-admin.fact label="Port or delivery">{{ $enquiry->destination_port }}</x-admin.fact>
+          <x-admin.fact label="Date needed">{{ $enquiry->target_date?->format('j M Y') }}</x-admin.fact>
         </dl>
-        @if($enquiry->attachments->isNotEmpty())
-          <div class="ap-card-body ap-files">
-            <h3>Attached files</h3>
-            <ul>
-              @foreach($enquiry->attachments as $attachment)
-                <li><a href="{{ route('admin.inquiries.attachments.download', [$enquiry, $attachment]) }}" download><i class="bi bi-paperclip" aria-hidden="true"></i>{{ $attachment->original_name }}</a> <span class="ap-help">{{ \Illuminate\Support\Number::fileSize($attachment->size) }}</span></li>
-              @endforeach
-            </ul>
-          </div>
-        @endif
+        <x-admin.attachments :enquiry="$enquiry" route="admin.inquiries.attachments.download" />
       </section>
 
       <section class="ap-card" id="replies" aria-labelledby="replies-title">

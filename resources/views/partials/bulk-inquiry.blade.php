@@ -25,7 +25,7 @@
             <div><label for="inquiry_email">Business email *</label><input id="inquiry_email" name="email" type="email" required maxlength="190" autocomplete="email"></div>
             <div><label for="inquiry_company">Company name</label><input id="inquiry_company" name="company_name" maxlength="150" autocomplete="organization"></div>
             <div class="inquiry-phone">
-              <label for="inquiry_phone">Phone</label>
+              <label for="inquiry_phone">Phone or WhatsApp</label>
               <div>
                 <input id="inquiry_phone_code" name="phone_country_code" maxlength="8" placeholder="+91" aria-label="Country code">
                 <input id="inquiry_phone" name="phone" maxlength="40" autocomplete="tel">
@@ -39,10 +39,11 @@
             <div><label for="inquiry_quantity">Quantity</label><input id="inquiry_quantity" name="quantity" maxlength="100"></div>
             <div><label for="inquiry_unit">Measurement unit</label><input id="inquiry_unit" name="quantity_unit" maxlength="40" placeholder="m², tonnes, pieces"></div>
             <div><label for="inquiry_destination">Destination country</label><input id="inquiry_destination" name="destination" maxlength="100" autocomplete="country-name"></div>
+            <div><label for="inquiry_target_date">Date you need the stone</label><input id="inquiry_target_date" name="target_date" type="date" min="{{ now()->subDay()->toDateString() }}"></div>
             <div class="full-width"><label for="inquiry_port">Destination port or delivery location</label><input id="inquiry_port" name="destination_port" maxlength="120"></div>
             <div class="full-width"><label for="inquiry_requirements">Project requirements</label><textarea id="inquiry_requirements" name="project_requirements" rows="3" maxlength="4000"></textarea></div>
             <div class="full-width"><label for="inquiry_message">Additional message</label><textarea id="inquiry_message" name="message" rows="3" maxlength="8000"></textarea></div>
-            <div class="full-width"><label for="inquiry_attachments">Reference images or documents</label><input id="inquiry_attachments" name="attachments[]" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx"></div>
+            <div class="full-width"><label for="inquiry_attachments">Reference images or documents</label><x-attachment-input id="inquiry_attachments" /></div>
           </div>
           <div class="form-trap" aria-hidden="true"><label for="inquiry_website">Leave this empty</label><input id="inquiry_website" name="website" tabindex="-1" autocomplete="off"></div>
           <p class="form-status" data-inquiry-status role="status" aria-live="polite"></p>
@@ -51,7 +52,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="ris-button ris-button-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="submit" form="bulk_inquiry_form" class="ris-button">Send inquiry</button>
+        <button type="submit" form="bulk_inquiry_form" class="ris-button">Send enquiry</button>
       </div>
     </div>
   </div>
