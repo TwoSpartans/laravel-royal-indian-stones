@@ -33,6 +33,7 @@ use App\Http\Controllers\ECatalogueController;
 use App\Http\Controllers\EnquiryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\NewsletterUnsubscribeController;
 use App\Http\Controllers\RazorpayWebhookController;
 use App\Http\Controllers\SampleCartController;
 use App\Http\Controllers\SampleCheckoutController;
@@ -168,6 +169,8 @@ Route::get('/e-catalogue/preview/{catalogue:slug}', [ECatalogueController::class
 Route::get('/contact', ContactController::class)->name('contact');
 Route::post('/contact', EnquiryController::class)->name('enquiry.store');
 Route::post('/newsletter', NewsletterController::class)->name('newsletter.store');
+Route::get('/newsletter/unsubscribe', [NewsletterUnsubscribeController::class, 'show'])->name('newsletter.unsubscribe');
+Route::post('/newsletter/unsubscribe', [NewsletterUnsubscribeController::class, 'destroy'])->name('newsletter.unsubscribe.store');
 Route::get('/samples/products/{slug}', [SampleProductController::class, 'show'])->name('samples.products.show');
 Route::get('/samples', [SamplePageController::class, 'index'])->name('samples.index');
 Route::redirect('/samples/cart', '/samples');

@@ -40,7 +40,7 @@
         </div>
         <div class="col-lg-3 col-md-6 footer-newsletter">
           <h4>Join Our Newsletter</h4>
-          <p>We don’t do mail to spam and your mail id is very confidential.</p>
+          <p>New stones and stock offers by email. No spam. <a href="{{ route('newsletter.unsubscribe') }}">Unsubscribe any time</a>.</p>
           <form id="newsletter_form" action="{{ route('newsletter.store') }}" method="post">
             @csrf
             <label class="visually-hidden" for="email_address">Email address</label>
