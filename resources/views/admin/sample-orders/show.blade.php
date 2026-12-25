@@ -79,7 +79,7 @@
         <form class="ap-card-body ap-form" method="post" action="{{ route('admin.sample-orders.update', $order) }}" data-unsaved>
           @csrf
           @method('PUT')
-          <x-admin.field label="Order status" name="status" id="status" help="The customer sees this on the order tracking page. No email is sent.">
+          <x-admin.field label="Order status" name="status" id="status" help="The customer sees this on the order tracking page. Choosing Shipped also emails the customer once, so add the tracking details first.">
             <select class="ap-select" id="status" name="status" aria-describedby="status-help @error('status') status-error @enderror" @error('status') aria-invalid="true" @enderror>
               @foreach($order->statusChoices() as $choice)
                 <option value="{{ $choice->value }}" @selected(old('status', $order->status->value) === $choice->value)>{{ $choice->label() }}</option>

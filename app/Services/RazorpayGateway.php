@@ -31,7 +31,7 @@ class RazorpayGateway
     public function createOrder(string $receipt, float $amount, string $currency): array
     {
         $this->guardConfigured();
-        $this->guardTestMode();
+        $this->guardLiveCharges();
 
         $order = $this->api()->order->create([
             'receipt' => $receipt,
@@ -109,14 +109,18 @@ class RazorpayGateway
         }
     }
 
-    private function guardTestMode(): void
+    /**
+     * Real money is only taken on the production site, with live keys and RAZORPAY_MODE set to live.
+     */
+    private function guardLiveCharges(): void
     {
-        if ($this->mode() === 'live' && ! app()->isProduction()) {
-            throw new RuntimeException('Live Razorpay charges are disabled outside production.');
+        $liveKey = str_starts_with($this->key(), 'rzp_live_');
+        if ($liveKey !== ($this->mode() === 'live')) {
+            throw new RuntimeException('RAZORPAY_MODE does not match the type of Razorpay key.');
         }
 
-        if ($this->mode() === 'live') {
-            throw new RuntimeException('Live Razorpay charges require explicit production approval.');
+        if ($liveKey && ! app()->isProduction()) {
+            throw new RuntimeException('Live Razorpay charges are disabled outside production.');
         }
     }
 }

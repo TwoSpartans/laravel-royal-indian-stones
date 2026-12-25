@@ -73,6 +73,47 @@ class SampleDefaults
         ['iso2' => 'IN', 'name' => 'India'],
     ];
 
+    /**
+     * Phone codes for the supported countries.
+     *
+     * @var array<string, string>
+     */
+    public const DIAL_CODES = [
+        'US' => '+1', 'GB' => '+44', 'CA' => '+1', 'AU' => '+61', 'AE' => '+971', 'SA' => '+966', 'DE' => '+49',
+        'FR' => '+33', 'NL' => '+31', 'IT' => '+39', 'ES' => '+34', 'BE' => '+32', 'CH' => '+41', 'SE' => '+46',
+        'NO' => '+47', 'DK' => '+45', 'IE' => '+353', 'NZ' => '+64', 'SG' => '+65', 'MY' => '+60', 'JP' => '+81',
+        'KR' => '+82', 'QA' => '+974', 'KW' => '+965', 'OM' => '+968', 'BH' => '+973', 'ZA' => '+27', 'IN' => '+91',
+    ];
+
+    /**
+     * Countries that do not use postal codes.
+     *
+     * @var list<string>
+     */
+    public const NO_POSTAL_CODE = ['AE', 'QA'];
+
+    /**
+     * Countries where a courier needs the state or province.
+     *
+     * @var list<string>
+     */
+    public const STATE_REQUIRED = ['US', 'CA', 'AU', 'IN'];
+
+    /**
+     * How a category sells samples until an administrator saves its own setup.
+     */
+    public static function modeFor(?string $categorySlug): SampleMode
+    {
+        return match (true) {
+            in_array($categorySlug, self::WEIGHT_CATEGORY_SLUGS, true) => SampleMode::Weight,
+            in_array($categorySlug, self::DISABLED_CATEGORY_SLUGS, true) => SampleMode::Disabled,
+            default => SampleMode::Standard,
+        };
+    }
+
+    /**
+     * Save every missing default. Customer pages do not call this, because it costs a query per row.
+     */
     public static function ensure(): void
     {
         SampleSetting::current();
@@ -96,20 +137,12 @@ class SampleDefaults
                 return;
             }
 
-            $mode = SampleMode::Standard;
-            $enabled = true;
-            if (in_array($category->slug, self::WEIGHT_CATEGORY_SLUGS, true)) {
-                $mode = SampleMode::Weight;
-            }
-            if (in_array($category->slug, self::DISABLED_CATEGORY_SLUGS, true)) {
-                $mode = SampleMode::Disabled;
-                $enabled = false;
-            }
+            $mode = self::modeFor($category->slug);
 
             CategorySampleProfile::query()->create([
                 'category_id' => $category->id,
                 'sample_mode' => $mode,
-                'samples_enabled' => $enabled,
+                'samples_enabled' => $mode !== SampleMode::Disabled,
             ]);
         });
     }

@@ -6,6 +6,7 @@ use App\Enums\SampleOrderStatus;
 use App\Enums\SamplePaymentStatus;
 use App\Models\SampleOrder;
 use App\Models\User;
+use App\Support\AdminNavigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -70,7 +71,7 @@ class AdminSampleOrderTest extends TestCase
         $admin = User::factory()->create();
         $values = ['status' => 'shipped', 'payment_status' => 'paid', 'tracking_carrier' => 'DHL', 'tracking_number' => '123'];
 
-        $this->actingAs($admin)->put('/admin/sample-orders/S-1', $values)->assertSessionHas('status', 'Sample order updated.');
+        $this->actingAs($admin)->put('/admin/sample-orders/S-1', $values)->assertSessionHas('status', 'Sample order updated. The customer is being emailed that it has shipped.');
 
         $this->assertNotNull($order->fresh()->shipped_at);
         $this->assertDatabaseHas('sample_order_events', [
@@ -124,6 +125,14 @@ class AdminSampleOrderTest extends TestCase
             $this->actingAs($admin)->post('/admin/sample-orders/bulk', ['action' => $action, 'orders' => [$order->id]])->assertSessionHasErrors('action');
         }
         $this->assertSame(SampleOrderStatus::PendingPayment, $order->fresh()->status);
+    }
+
+    public function test_a_refunded_order_is_not_waiting_to_be_prepared(): void
+    {
+        $this->order('S-1');
+        $this->order('S-2', ['payment_status' => SamplePaymentStatus::Refunded]);
+
+        $this->assertSame(1, AdminNavigation::counts()['orders']);
     }
 
     public function test_the_dashboard_adds_up_recent_paid_orders_only(): void

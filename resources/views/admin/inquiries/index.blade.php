@@ -59,10 +59,11 @@
             @foreach($enquiries as $enquiry)
               @php $reference = $enquiry->reference ?: 'Inquiry '.$enquiry->id; @endphp
               <tr>
-                <td class="is-check"><input type="checkbox" name="inquiries[]" value="{{ $enquiry->id }}" form="inquiry-bulk" data-bulk-item aria-label="Select {{ $reference }}"></td>
+                <td class="is-check"><input type="checkbox" name="inquiries[]" value="{{ $enquiry->id }}" form="inquiry-bulk" data-bulk-item @checked(in_array($enquiry->id, (array) old('inquiries'))) aria-label="Select {{ $reference }}"></td>
                 <td class="is-lead">
                   <a class="ap-item-name" href="{{ route('admin.inquiries.show', $enquiry) }}">{{ $enquiry->name }}</a>
-                  <span class="ap-item-note">{{ $enquiry->company_name ?: $enquiry->email }}</span>
+                  @if($enquiry->company_name)<span class="ap-item-note">{{ $enquiry->company_name }}</span>@endif
+                  <span class="ap-item-note">{{ $enquiry->email }}</span>
                   <span class="ap-item-note">{{ $reference }}</span>
                 </td>
                 <td class="is-text">

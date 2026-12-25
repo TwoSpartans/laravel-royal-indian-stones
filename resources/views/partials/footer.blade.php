@@ -17,6 +17,8 @@
           <h4>Useful Links</h4>
           <ul>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/') }}">Home</a></li>
+            <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ route('samples.index') }}">Order Samples</a></li>
+            <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ route('samples.track') }}">Track a Sample Order</a></li>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/faq') }}">FAQ</a></li>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/sitemap') }}">Sitemap</a></li>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/disclaimer') }}">Disclaimer</a></li>

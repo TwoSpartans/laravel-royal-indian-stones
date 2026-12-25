@@ -16,8 +16,7 @@ class CanonicalPublicUrl
     private const FIXED_PATHS = [
         '/products' => '/products',
         '/contact' => '/contact',
-        '/samples/cart' => '/samples/cart',
-        '/samples/checkout' => '/samples/checkout',
+        '/samples' => '/samples',
         '/samples/track' => '/samples/track',
         '/sitemap.xml' => '/sitemap.xml',
         '/natural-stones-of-india' => '/natural-stones-of-india',

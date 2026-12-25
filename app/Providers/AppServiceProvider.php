@@ -53,7 +53,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('samples-cart', function (Request $request): Limit {
-            return Limit::perMinute(30)->by($request->ip());
+            return Limit::perMinute(60)->by($request->ip());
+        });
+
+        RateLimiter::for('samples-preview', function (Request $request): Limit {
+            return Limit::perMinute(120)->by($request->ip());
         });
 
         RateLimiter::for('samples-checkout', function (Request $request): Limit {
@@ -80,7 +84,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer(['admin.layout', 'admin.dashboard', 'components.admin.sidebar', 'components.admin.inbox-tabs'], AdminShellComposer::class);
-        View::composer(['partials.header', 'layouts.site'], SampleCartComposer::class);
+        View::composer('partials.header', SampleCartComposer::class);
 
         foreach ([
             Product::class,

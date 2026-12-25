@@ -1,49 +1,53 @@
 @extends('layouts.site')
 
+@push('head')
+<link href="{{ asset('assets/css/samples.css') }}?v=10" rel="stylesheet">
+@endpush
+
 @section('content')
-<main id="main" class="sample-page">
-  <section class="catalogue-intro">
-    <div class="container">
-      <p class="eyebrow">Payment</p>
-      <h1>Pay for sample order {{ $order->reference }}</h1>
-      <p>Complete payment in USD. The order is confirmed only after Razorpay verifies the payment.</p>
-    </div>
-  </section>
-  <section class="sample-section">
-    <div class="container sample-checkout-layout">
-      <div class="quote-form">
-        <h2>Payment</h2>
-        @if($paymentError)
-          <p class="form-status is-error">{{ $paymentError }}</p>
-        @elseif(!$paymentsConfigured)
-          <p class="sample-note">Payment is unavailable because Razorpay test keys are not configured. No charge has been made.</p>
-        @else
-          <p class="sample-pay-amount">Amount due <strong>${{ number_format((float) $order->total, 2) }} USD</strong></p>
-          <button type="button" class="ris-button sample-summary-cta" id="razorpay_pay" data-payment='@json($payment)'>Pay with Razorpay</button>
-          <p class="form-status" id="payment_status" role="status" aria-live="polite"></p>
-        @endif
-        <a class="sample-secondary-link" href="{{ route('samples.track') }}">Track this order later</a>
+<main id="main" class="rs">
+  <div class="container">
+    <x-samples.header :title="$order->acceptsPayment() ? 'Pay for your samples' : 'This order is closed'" :step="3">
+      <p class="rs-lead">Order {{ $order->reference }}@if($order->acceptsPayment()) is saved. We start preparing it once your payment is confirmed.@endif</p>
+    </x-samples.header>
+    <div class="rs-layout">
+      <div class="rs-main">
+        <section class="rs-card-section rs-pay" aria-labelledby="rs-pay-title">
+          <h2 id="rs-pay-title">{{ \App\Support\SampleOffer::money($order->total) }} {{ $order->currency }}</h2>
+          @if($problem)
+            <x-samples.alert tone="error">{{ $problem }}</x-samples.alert>
+            <p>Email <a href="mailto:info@royalindianstones.com?subject={{ rawurlencode('Sample order '.$order->reference) }}">info@royalindianstones.com</a> or call <a href="tel:+918769873114">+91 876 987 3114</a>.</p>
+          @else
+            <x-samples.alert tone="error" data-rs-pay-error hidden><span data-rs-message></span></x-samples.alert>
+            <p role="status" data-rs-pay-status>The payment window opens over this page. You pay securely through Razorpay.</p>
+            <button type="button" class="ris-button is-desktop" data-rs-pay='@json($payment)' @if(session('open_payment')) data-rs-pay-now @endif data-busy="Opening payment">Pay {{ \App\Support\SampleOffer::money($order->total) }}</button>
+            <noscript><x-samples.alert tone="error">Payment needs JavaScript. Turn it on in your browser, or contact us to pay another way.</x-samples.alert></noscript>
+          @endif
+          @if($editable)<p><a class="rs-text-button" href="{{ route('samples.review') }}">Change samples or address</a></p>@endif
+        </section>
+        <section class="rs-card-section" aria-labelledby="rs-pay-samples">
+          <h2 id="rs-pay-samples">Samples</h2>
+          <ul class="rs-lines">@foreach($order->pricing_snapshot['lines'] ?? [] as $line)<x-samples.line :line="$line" />@endforeach</ul>
+        </section>
       </div>
-      <aside class="sample-summary">
-        <h2>Order {{ $order->reference }}</h2>
-        @foreach($order->items as $item)
-          <div class="sample-review-line">
-            @if($item->image_path)
-              <img src="{{ asset($item->image_path) }}" alt="" width="64" height="48">
-            @endif
-            <div>
-              <strong>{{ $item->product_name }}</strong>
-              <p>{{ $item->finish }}</p>
-            </div>
-          </div>
-        @endforeach
-        <div class="sample-summary-row sample-total"><span>Total payable</span><strong>${{ number_format((float) $order->total, 2) }} USD</strong></div>
+      <aside class="rs-aside" aria-labelledby="rs-summary-title">
+        <h2 id="rs-summary-title">Charges</h2>
+        <x-samples.summary :quote="[...$order->pricing_snapshot, 'total' => $order->total, 'currency' => $order->currency]" />
+        <x-samples.terms :offer="$offer" />
       </aside>
     </div>
-  </section>
+    <x-samples.help />
+  </div>
 </main>
+@if(! $problem)
+  <x-samples.bar>
+    <p class="rs-bar-info"><strong>{{ \App\Support\SampleOffer::money($order->total) }} {{ $order->currency }}</strong><span>Total</span></p>
+    <button type="button" class="ris-button" data-rs-pay-proxy data-busy="Opening">Pay now</button>
+  </x-samples.bar>
+@endif
 @endsection
 
 @push('scripts')
-<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+@if(! $problem)<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>@endif
+<script src="{{ asset('assets/js/samples.js') }}?v=10" defer></script>
 @endpush

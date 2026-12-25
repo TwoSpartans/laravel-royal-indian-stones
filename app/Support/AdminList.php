@@ -46,9 +46,24 @@ final readonly class AdminList
         );
     }
 
-    public function like(): string
+    /**
+     * Keep the rows where one of the columns contains the text exactly as typed, on MySQL and SQLite alike.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  non-empty-list<string>  $columns  Fixed column names, never user input.
+     * @return Builder<TModel>
+     */
+    public static function whereContains(Builder $query, array $columns, string $text): Builder
     {
-        return '%'.str_replace(['%', '_'], ['\%', '\_'], $this->search).'%';
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text).'%';
+
+        return $query->where(function (Builder $query) use ($columns, $like): void {
+            foreach ($columns as $column) {
+                $query->orWhereRaw($query->getGrammar()->wrap($column)." like ? escape '!'", [$like]);
+            }
+        });
     }
 
     public function sortKey(): string
@@ -77,13 +92,17 @@ final readonly class AdminList
 
     /**
      * Where to go when the requested page no longer exists, for example after deleting its last row.
+     * The result message of that action is kept for the page that is shown in the end.
      *
      * @param  LengthAwarePaginator<int, covariant Model>  $page
      */
     public function lastPageRedirect(LengthAwarePaginator $page): ?RedirectResponse
     {
-        return $page->isEmpty() && $page->currentPage() > 1
-            ? redirect()->to($page->url($page->lastPage()))
-            : null;
+        if ($page->isNotEmpty() || $page->currentPage() <= 1) {
+            return null;
+        }
+        session()->reflash();
+
+        return redirect()->to($page->url($page->lastPage()));
     }
 }

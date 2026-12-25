@@ -52,7 +52,7 @@ class SampleOrderingTest extends TestCase
             'quantity' => 2,
         ])->assertOk()->assertJsonPath('quote.total', 200);
 
-        $this->get('/samples/cart')->assertOk()->assertSee('Total payable');
+        $this->get('/samples')->assertOk()->assertSee('3 samples')->assertSee('$200');
     }
 
     public function test_identical_standard_configurations_are_merged(): void
@@ -146,18 +146,18 @@ class SampleOrderingTest extends TestCase
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
 
-        $this->from('/samples/checkout')->post('/samples/checkout', $this->checkoutPayload(['country' => 'ZZ']))
-            ->assertRedirect('/samples/checkout')
+        $this->from('/samples/details')->post('/samples/details', $this->checkoutPayload(['country' => 'ZZ']))
+            ->assertRedirect('/samples/details')
             ->assertSessionHasErrors('country');
 
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->first();
         $this->assertNotNull($order);
         $this->assertSame(SamplePaymentStatus::Pending, $order->payment_status);
 
         $this->get('/samples/orders/'.$order->reference.'/pay')
             ->assertOk()
-            ->assertSee('Payment is unavailable');
+            ->assertSee('Online payment is temporarily unavailable');
         $this->assertSame(SamplePaymentStatus::Pending, $order->fresh()->payment_status);
     }
 
@@ -165,7 +165,7 @@ class SampleOrderingTest extends TestCase
     {
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->firstOrFail();
         $order->forceFill(['razorpay_order_id' => 'order_test_1'])->save();
 
@@ -221,7 +221,7 @@ class SampleOrderingTest extends TestCase
     {
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->firstOrFail();
 
         SampleSetting::current()->forceFill(['standard_first_price' => 180])->save();
@@ -234,7 +234,7 @@ class SampleOrderingTest extends TestCase
     {
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->firstOrFail();
 
         $this->flushSession();
@@ -251,7 +251,7 @@ class SampleOrderingTest extends TestCase
     {
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->firstOrFail();
         $this->flushSession();
 
@@ -275,7 +275,7 @@ class SampleOrderingTest extends TestCase
         Mail::fake();
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->firstOrFail();
         $order->forceFill(['razorpay_order_id' => 'order_test_1'])->save();
 
@@ -304,7 +304,7 @@ class SampleOrderingTest extends TestCase
         config(['services.razorpay.webhook_secret' => 'whsec_test']);
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->firstOrFail();
         $order->forceFill(['razorpay_order_id' => 'order_hook_1'])->save();
 
@@ -487,23 +487,25 @@ class SampleOrderingTest extends TestCase
         $this->actingAs($admin)->get('/admin/inquiries/'.$contact->id)->assertNotFound();
     }
 
-    public function test_duplicate_checkout_token_returns_the_original_order(): void
+    public function test_changing_samples_before_paying_updates_the_same_order(): void
     {
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->checkout()->assertRedirect();
         $order = SampleOrder::query()->firstOrFail();
 
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Natural', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload())->assertRedirect('/samples/orders/'.$order->reference.'/pay');
+        $this->checkout()->assertRedirect('/samples/orders/'.$order->reference.'/pay');
         $this->assertDatabaseCount('sample_orders', 1);
+        $this->assertSame('150.00', $order->fresh()->total);
+        $this->assertSame(2, $order->items()->count());
     }
 
-    public function test_a_repeated_checkout_returns_the_order_after_the_cart_is_emptied(): void
+    public function test_sending_the_same_order_twice_keeps_one_order(): void
     {
         $order = $this->placeOrder();
 
-        $this->post('/samples/checkout', $this->checkoutPayload())
+        $this->post('/samples/review')
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('samples.pay', $order));
 
@@ -581,7 +583,7 @@ class SampleOrderingTest extends TestCase
         $order->refresh();
         $this->assertSame(SampleOrderStatus::Cancelled, $order->status);
         $this->assertSame(SamplePaymentStatus::Paid, $order->payment_status);
-        Mail::assertNothingSent();
+        Mail::assertNotSent(SampleOrderPaid::class);
     }
 
     public function test_an_old_admin_form_cannot_undo_a_payment(): void
@@ -653,9 +655,19 @@ class SampleOrderingTest extends TestCase
     {
         $product = $this->sandstoneProduct();
         $this->postJson('/samples/cart', ['product_id' => $product->id, 'finish' => 'Honed', 'quantity' => 1])->assertOk();
-        $this->post('/samples/checkout', $this->checkoutPayload($overrides))->assertSessionHasNoErrors();
+        $this->checkout($overrides)->assertSessionHasNoErrors();
 
         return SampleOrder::query()->firstOrFail();
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function checkout(array $overrides = []): TestResponse
+    {
+        $this->post('/samples/details', $this->checkoutPayload($overrides))->assertSessionHasNoErrors()->assertRedirect('/samples/review');
+
+        return $this->post('/samples/review');
     }
 
     private function sendWebhook(string $event, string $razorpayOrderId, string $paymentId): TestResponse
@@ -748,7 +760,6 @@ class SampleOrderingTest extends TestCase
     private function checkoutPayload(array $overrides = []): array
     {
         return array_merge([
-            'checkout_token' => 'checkout-token-1',
             'customer_name' => 'Asha Sharma',
             'company_name' => 'Sharma Stone',
             'email' => 'asha@example.com',

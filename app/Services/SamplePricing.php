@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\SampleCart;
 use App\Models\SampleCartItem;
 use App\Models\SampleSetting;
-use App\Support\SampleDefaults;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 class SamplePricing
 {
@@ -16,15 +16,19 @@ class SamplePricing
      */
     public function quote(?SampleCart $cart): array
     {
-        SampleDefaults::ensure();
-        $settings = SampleSetting::current();
+        $settings = $this->configuration->settings();
 
         if (! $cart instanceof SampleCart) {
             return $this->emptyQuote($settings);
         }
 
-        $cart->loadMissing(['items.product.category', 'items.product.images', 'items.product.sampleConfig', 'items.grade']);
+        (new EloquentCollection($cart->items->all()))->loadMissing([
+            'product.images',
+            'size',
+            ...array_map(fn (string $relation): string => 'product.'.$relation, SampleConfiguration::RELATIONS),
+        ]);
         $lines = [];
+        $unavailable = [];
         $standardCount = 0;
         $standardGroups = [];
         $weightGroups = [];
@@ -32,16 +36,22 @@ class SamplePricing
         foreach ($cart->items as $item) {
             $product = $item->product;
             if ($product === null || ! $product->is_published) {
+                $unavailable[] = $this->unavailable($item, 'This stone is no longer available.');
+
                 continue;
             }
 
             $resolved = $this->configuration->forProduct($product);
             if (! $resolved['enabled']) {
+                $unavailable[] = $this->unavailable($item, 'Samples of this stone are not available right now.');
+
                 continue;
             }
 
             $line = $this->line($item, $resolved);
-            if ($line === null) {
+            if (is_string($line)) {
+                $unavailable[] = $this->unavailable($item, $line);
+
                 continue;
             }
 
@@ -77,7 +87,7 @@ class SamplePricing
         }
 
         if ($lines === []) {
-            return $this->emptyQuote($settings);
+            return [...$this->emptyQuote($settings), 'unavailable' => $unavailable];
         }
 
         $groups = [];
@@ -119,6 +129,7 @@ class SamplePricing
         return [
             'currency' => $settings->currency,
             'lines' => $lines,
+            'unavailable' => $unavailable,
             'groups' => $groups,
             'standard_count' => $standardCount,
             'subtotal' => round($subtotal, 2),
@@ -153,10 +164,26 @@ class SamplePricing
     }
 
     /**
-     * @param  array<string, mixed>  $resolved
-     * @return array<string, mixed>|null
+     * A selected sample that can no longer be ordered. It stays visible until the customer removes it.
+     *
+     * @return array{id: int|null, name: string, image: string|null, detail: string, reason: string}
      */
-    private function line(SampleCartItem $item, array $resolved): ?array
+    private function unavailable(SampleCartItem $item, string $reason): array
+    {
+        return [
+            'id' => $item->id,
+            'name' => $item->product?->name ?? 'Stone sample',
+            'image' => $item->product?->catalogueImage()?->path,
+            'detail' => collect([$item->size?->dimensions, $item->finish])->filter()->implode(', '),
+            'reason' => $reason,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $resolved
+     * @return array<string, mixed>|string The priced line, or the reason it cannot be ordered.
+     */
+    private function line(SampleCartItem $item, array $resolved): array|string
     {
         $product = $item->product;
         $image = $product->catalogueImage()?->path;
@@ -164,17 +191,21 @@ class SamplePricing
         if ($item->kind === 'standard') {
             $finish = trim((string) $item->finish);
             if ($finish === '' || ! in_array($finish, $resolved['finishes'], true)) {
-                return null;
+                return 'This finish is no longer available.';
+            }
+            $size = collect($resolved['sizes'])->firstWhere('id', $item->sample_size_id);
+            if (! is_array($size)) {
+                return 'This size is no longer available.';
             }
             $quantity = max(1, (int) $item->quantity);
-            $first = (float) $resolved['pricing']['first'];
-            $additional = (float) $resolved['pricing']['additional'];
-            $settings = SampleSetting::current();
-            $custom = abs($first - (float) $settings->standard_first_price) > 0.001
-                || abs($additional - (float) $settings->standard_additional_price) > 0.001;
+            $first = (float) $size['first'];
+            $additional = (float) $size['additional'];
+            $settings = $this->configuration->settings();
+            $custom = $size['id'] === null && (abs($first - (float) $settings->standard_first_price) > 0.001
+                || abs($additional - (float) $settings->standard_additional_price) > 0.001);
             $groupKey = $custom
                 ? 'standard:'.$product->id.':'.number_format($first, 2, '.', '').':'.number_format($additional, 2, '.', '')
-                : 'standard';
+                : ($size['id'] === null ? 'standard' : 'standard-size:'.$size['id']);
 
             return [
                 'id' => $item->id,
@@ -185,7 +216,8 @@ class SamplePricing
                 'category' => $product->category?->name ?? '',
                 'image' => $image,
                 'finish' => $finish,
-                'sample_dimensions' => $resolved['sample_dimensions'],
+                'size_id' => $size['id'],
+                'sample_dimensions' => $size['dimensions'],
                 'quantity' => $quantity,
                 'weight_kg' => null,
                 'grade_id' => null,
@@ -194,26 +226,26 @@ class SamplePricing
                 'first_price' => $first,
                 'additional_price' => $additional,
                 'pricing_group' => $groupKey,
-                'group_label' => $custom ? $product->name.' samples' : 'Standard samples',
+                'group_label' => $custom ? $product->name.' samples' : 'Samples, '.$size['dimensions'],
             ];
         }
 
         $grade = collect($resolved['grades'])->firstWhere('id', $item->sample_size_grade_id);
         if (! is_array($grade)) {
-            return null;
+            return 'This size is no longer available.';
         }
 
         $finish = trim((string) $item->finish);
         if ($finish === '' || ! in_array($finish, $grade['finishes'], true)) {
-            return null;
+            return 'This finish is no longer available.';
         }
 
         $weight = (float) $item->weight_kg;
         if (! $this->validWeight($weight, $grade)) {
-            return null;
+            return 'This weight is no longer offered for this size.';
         }
 
-        $settings = SampleSetting::current();
+        $settings = $this->configuration->settings();
         $combine = (bool) $settings->combine_matching_weight_rules && ! $grade['custom_pricing'];
         $groupKey = $combine
             ? 'weight:'.implode(':', [
@@ -221,7 +253,7 @@ class SamplePricing
                 number_format((float) $grade['base_price'], 2, '.', ''),
                 number_format((float) $grade['additional_price_per_kg'], 2, '.', ''),
             ])
-            : 'weight-item:'.$item->id;
+            : 'weight-item:'.substr(md5((string) $item->configuration_key), 0, 16);
 
         return [
             'id' => $item->id,
@@ -245,7 +277,7 @@ class SamplePricing
             'base_price' => $grade['base_price'],
             'additional_price_per_kg' => $grade['additional_price_per_kg'],
             'pricing_group' => $groupKey,
-            'group_label' => $combine ? 'Weight-based samples' : $product->name.' · '.$grade['name'],
+            'group_label' => $combine ? 'Samples by weight' : $product->name.', '.$grade['range_label'],
         ];
     }
 
@@ -292,6 +324,7 @@ class SamplePricing
         return [
             'currency' => $settings->currency,
             'lines' => [],
+            'unavailable' => [],
             'groups' => [],
             'standard_count' => 0,
             'subtotal' => 0.0,

@@ -8,76 +8,71 @@ use App\Services\SampleCartService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class SampleCartController extends Controller
 {
-    public function show(Request $request, SampleCartService $carts): View
-    {
-        $quote = $carts->quote($request);
+    public function __construct(private SampleCartService $carts) {}
 
-        return view('samples.cart', [
-            'quote' => $quote,
-            'active' => 'samples',
-            'title' => 'Sample cart | Royal Indian Stones',
-            'description' => 'Review natural stone samples before checkout.',
-            'robots' => 'noindex,nofollow',
-        ]);
+    public function store(StoreSampleCartItemRequest $request): JsonResponse|RedirectResponse
+    {
+        $items = $this->carts->addMany($request, $request->validated());
+
+        return $this->respond($request, count($items) === 1 ? 'Added to your samples.' : 'All added to your samples.');
     }
 
-    public function store(StoreSampleCartItemRequest $request, SampleCartService $carts): JsonResponse|RedirectResponse
+    /**
+     * The real change to the order total, before anything is added.
+     */
+    public function preview(StoreSampleCartItemRequest $request): JsonResponse
     {
-        $item = $carts->add($request, $request->validated());
-        $quote = $carts->quote($request);
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'ok' => true,
-                'message' => 'Sample added to your cart.',
-                'item_id' => $item->id,
-                'quote' => $quote,
-            ]);
-        }
-
-        return redirect()->route('samples.cart')->with('status', 'Sample added to your cart.');
+        return response()->json(['ok' => true, ...$this->carts->preview($request, $request->validated())]);
     }
 
-    public function update(Request $request, SampleCartItem $item, SampleCartService $carts): JsonResponse|RedirectResponse
+    public function update(Request $request, SampleCartItem $item): JsonResponse|RedirectResponse
     {
         $data = $request->validate([
-            'quantity' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:'.SampleCartService::MAX_QUANTITY],
             'weight_kg' => ['nullable', 'numeric', 'min:0.1', 'max:200'],
+        ], [
+            'quantity' => 'Choose between 1 and '.SampleCartService::MAX_QUANTITY.' samples of each finish.',
+            'weight_kg' => 'Choose a valid sample weight.',
         ]);
-        $carts->updateItem($request, $item, $data);
-        $quote = $carts->quote($request);
+        $this->carts->updateItem($request, $item, $data);
 
-        if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'quote' => $quote]);
-        }
-
-        return redirect()->route('samples.cart')->with('status', 'Sample cart updated.');
+        return $this->respond($request, 'Your samples are updated.');
     }
 
-    public function destroy(Request $request, SampleCartItem $item, SampleCartService $carts): JsonResponse|RedirectResponse
+    public function destroy(Request $request, SampleCartItem $item): JsonResponse|RedirectResponse
     {
-        $carts->removeItem($request, $item);
-        $quote = $carts->quote($request);
+        $this->carts->removeItem($request, $item);
 
-        if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'quote' => $quote]);
-        }
-
-        return redirect()->route('samples.cart')->with('status', 'Sample removed.');
+        return $this->respond($request, 'Sample removed.');
     }
 
-    public function summary(Request $request, SampleCartService $carts): JsonResponse
+    public function summary(Request $request): JsonResponse
     {
-        $quote = $carts->quote($request);
+        $quote = $this->carts->quote($request);
 
         return response()->json([
             'ok' => true,
             'item_count' => $quote['item_count'],
             'total' => $quote['total'],
+        ]);
+    }
+
+    private function respond(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if (! $request->expectsJson()) {
+            return redirect()->route('samples.index')->with('status', $message);
+        }
+
+        $quote = $this->carts->quote($request);
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'quote' => $quote,
+            'selection' => view('samples.partials.selection', ['quote' => $quote])->render(),
         ]);
     }
 }

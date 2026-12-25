@@ -122,6 +122,24 @@ class SampleOrder extends Model
         ));
     }
 
+    /**
+     * The delivery address as it is written on a label.
+     *
+     * @return list<string>
+     */
+    public function deliveryLines(): array
+    {
+        return array_values(array_filter([
+            $this->customer_name,
+            $this->company_name,
+            $this->shipping_address_line_1,
+            $this->shipping_address_line_2,
+            trim($this->city.' '.$this->postal_code),
+            $this->state,
+            SampleCountry::query()->where('iso2', $this->country)->value('name') ?? $this->country,
+        ], filled(...)));
+    }
+
     public function getRouteKeyName(): string
     {
         return 'reference';

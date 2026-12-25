@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Model;
     'combine_matching_weight_rules',
     'shipping_is_free',
     'shipping_amount',
+    'dispatch_time',
+    'refund_note',
     'currency',
     'variation_disclaimer',
     'weight_piece_disclaimer',
@@ -47,6 +49,8 @@ class SampleSetting extends Model
         }
 
         return self::query()->create([
+            'dispatch_time' => '5–7 working days',
+            'refund_note' => 'Sample orders are non-refundable.',
             'variation_disclaimer' => 'Natural stone varies in shade, veining and texture. The sample represents the material, and the supplied pieces may differ slightly from the photographs.',
             'weight_piece_disclaimer' => 'Pebble, cobble and chip samples are supplied by weight. Larger stones generally result in fewer pieces for the same weight, so actual piece counts may vary.',
         ]);

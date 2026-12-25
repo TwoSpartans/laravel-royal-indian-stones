@@ -8,6 +8,7 @@ use App\Models\Enquiry;
 use App\Models\Post;
 use App\Models\Product;
 use App\Models\SampleOrder;
+use App\Support\AdminList;
 use App\Support\AdminNavigation;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -85,13 +86,13 @@ class AdminSearch
 
     /**
      * @param  Builder<covariant Model>  $query
-     * @param  list<string>  $columns
+     * @param  non-empty-list<string>  $columns
      * @param  Closure(mixed): array{title: string, note: string, url: string}  $present
      * @return array{title: string, total: int, all: string|null, items: list<array{title: string, note: string, url: string}>}
      */
     private function group(string $title, Builder $query, array $columns, string $term, Closure $present, ?string $all = null): array
     {
-        $query->whereAny($columns, 'like', '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%');
+        AdminList::whereContains($query, $columns, $term);
         $total = (clone $query)->count();
 
         return [

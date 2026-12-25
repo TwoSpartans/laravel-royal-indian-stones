@@ -114,6 +114,32 @@ class AdminInboxTest extends TestCase
         $this->assertModelExists($inquiry);
     }
 
+    public function test_deleting_the_last_message_on_a_page_still_shows_the_result(): void
+    {
+        foreach (range(1, 21) as $number) {
+            $last = $this->message('Buyer '.$number, ['created_at' => now()->subDays($number)]);
+        }
+
+        $this->actingAs(User::factory()->create())
+            ->followingRedirects()
+            ->delete('/admin/enquiries/'.$last->id.'?page=2')
+            ->assertOk()
+            ->assertSee('Message deleted.')
+            ->assertSee('20 messages');
+    }
+
+    public function test_search_treats_special_characters_as_typed(): void
+    {
+        $this->message('Asha', ['email' => 'asha_k@example.com']);
+        $this->message('Meera', ['email' => 'ashaxk@example.com']);
+        $this->message('Ravi', ['message' => 'Is 50% off possible!']);
+
+        $admin = User::factory()->create();
+        $this->actingAs($admin)->get('/admin/enquiries?q=asha_k')->assertSee('asha_k@example.com')->assertDontSee('ashaxk@example.com');
+        $this->actingAs($admin)->get('/admin/enquiries?q='.urlencode('50% off possible!'))->assertSee('Ravi')->assertDontSee('ashaxk@example.com');
+        $this->actingAs($admin)->get('/admin/search?q=asha_k')->assertSee('asha_k@example.com')->assertDontSee('ashaxk@example.com');
+    }
+
     public function test_the_message_pages_do_not_open_or_delete_a_bulk_inquiry(): void
     {
         $inquiry = $this->inquiry('Ravi');
@@ -151,6 +177,9 @@ class AdminInboxTest extends TestCase
         $this->actingAs($admin)
             ->post('/admin/inquiries/bulk', ['action' => 'status', 'inquiries' => [$first->id, $second->id]])
             ->assertSessionHasErrors('new_status');
+        $this->actingAs($admin)
+            ->get('/admin/inquiries')
+            ->assertSeeInOrder(['value="'.$second->id.'"', 'checked', 'value="'.$first->id.'"', 'checked'], false);
 
         $this->actingAs($admin)
             ->post('/admin/inquiries/bulk', ['action' => 'status', 'new_status' => 'in_review', 'inquiries' => [$first->id, $second->id]])
@@ -179,6 +208,18 @@ class AdminInboxTest extends TestCase
         $this->assertDatabaseMissing('enquiry_notes', ['enquiry_id' => $inquiry->id]);
         Storage::assertMissing(Enquiry::attachmentDirectory($inquiry->id).'/plan.pdf');
         Storage::assertExists(Enquiry::attachmentDirectory($other->id).'/plan.pdf');
+    }
+
+    public function test_one_folder_that_cannot_be_removed_does_not_keep_the_other_files(): void
+    {
+        $inquiries = [$this->inquiry('Asha'), $this->inquiry('Meera')];
+        foreach ($inquiries as $index => $inquiry) {
+            Storage::shouldReceive('deleteDirectory')->once()->with(Enquiry::attachmentDirectory($inquiry->id))->andReturn($index === 1);
+        }
+
+        $this->actingAs(User::factory()->create())
+            ->post('/admin/inquiries/bulk', ['action' => 'delete', 'inquiries' => array_column($inquiries, 'id')])
+            ->assertSessionHas('status', '2 inquiries deleted.');
     }
 
     public function test_a_reply_that_cannot_be_emailed_is_kept_and_reported(): void

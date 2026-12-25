@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\EnquiryStatus;
 use App\Enums\SampleOrderStatus;
+use App\Enums\SamplePaymentStatus;
 use App\Models\Comment;
 use App\Models\Enquiry;
 use App\Models\SampleOrder;
@@ -33,6 +34,7 @@ class AdminNavigation
             ['title' => 'Samples', 'items' => [
                 ['label' => 'Pricing and shipping', 'route' => 'admin.sample-settings.edit', 'icon' => 'sliders', 'active' => ['admin.sample-settings.*']],
                 ['label' => 'Sample products', 'route' => 'admin.sample-products.index', 'icon' => 'layers', 'active' => ['admin.sample-products.*', 'admin.sample-categories.*']],
+                ['label' => 'Sample sizes', 'route' => 'admin.sample-sizes.index', 'icon' => 'aspect-ratio', 'active' => ['admin.sample-sizes.*']],
                 ['label' => 'Size grades', 'route' => 'admin.sample-grades.index', 'icon' => 'rulers', 'active' => ['admin.sample-grades.*']],
             ]],
             ['title' => 'Website', 'items' => [
@@ -67,7 +69,7 @@ class AdminNavigation
             'inbox' => $messages + $inquiries,
             'messages' => $messages,
             'inquiries' => $inquiries,
-            'orders' => SampleOrder::query()->where('status', SampleOrderStatus::Paid)->count(),
+            'orders' => SampleOrder::query()->where('status', SampleOrderStatus::Paid)->where('payment_status', SamplePaymentStatus::Paid)->count(),
             'comments' => Comment::query()->where('approved', false)->count(),
         ];
     }

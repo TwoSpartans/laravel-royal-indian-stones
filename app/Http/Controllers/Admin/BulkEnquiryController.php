@@ -36,10 +36,10 @@ class BulkEnquiryController extends Controller
         $assigned = $request->string('assigned')->toString();
 
         $matches = Enquiry::query()->bulk()
-            ->when($list->search !== '', fn (Builder $query) => $query->whereAny(
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains(
+                $query,
                 ['reference', 'name', 'company_name', 'email', 'phone', 'product', 'destination', 'project_requirements'],
-                'like',
-                $list->like(),
+                $list->search,
             ))
             ->when($assigned === 'none', fn (Builder $query) => $query->whereNull('assigned_to'))
             ->when(ctype_digit($assigned), fn (Builder $query) => $query->where('assigned_to', (int) $assigned));

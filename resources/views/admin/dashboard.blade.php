@@ -2,7 +2,7 @@
   $waiting = [
     ['label' => 'New messages', 'count' => $navCounts['messages'], 'icon' => 'envelope', 'url' => route('admin.enquiries', ['state' => 'new'])],
     ['label' => 'New bulk inquiries', 'count' => $navCounts['inquiries'], 'icon' => 'inboxes', 'url' => route('admin.inquiries.index', ['status' => 'new'])],
-    ['label' => 'Paid orders to prepare', 'count' => $navCounts['orders'], 'icon' => 'bag-check', 'url' => route('admin.sample-orders.index', ['status' => 'paid'])],
+    ['label' => 'Paid orders to prepare', 'count' => $navCounts['orders'], 'icon' => 'bag-check', 'url' => route('admin.sample-orders.index', ['status' => 'paid', 'payment' => 'paid'])],
     ['label' => 'Comments to review', 'count' => $navCounts['comments'], 'icon' => 'chat-left-text', 'url' => route('admin.comments.index')],
   ];
 @endphp
@@ -75,7 +75,8 @@
           <li><a href="{{ route('admin.products.index') }}"><span class="ap-rows-main">Products</span><strong>{{ $productCount }}</strong></a></li>
           <li><a href="{{ route('admin.products.index', ['shown' => 'hidden']) }}"><span class="ap-rows-main">Hidden products</span><strong>{{ $hiddenProductCount }}</strong></a></li>
           <li><a href="{{ route('admin.posts.index') }}"><span class="ap-rows-main">Articles</span><strong>{{ $postCount }}</strong></a></li>
-          <li><a href="{{ route('admin.enquiries') }}"><span class="ap-rows-main">Messages and inquiries</span><strong>{{ $enquiryCount }}</strong></a></li>
+          <li><a href="{{ route('admin.enquiries') }}"><span class="ap-rows-main">Messages</span><strong>{{ $messageCount }}</strong></a></li>
+          <li><a href="{{ route('admin.inquiries.index') }}"><span class="ap-rows-main">Bulk inquiries</span><strong>{{ $inquiryCount }}</strong></a></li>
           <li><a href="{{ route('admin.newsletter') }}"><span class="ap-rows-main">Newsletter subscribers</span><strong>{{ $subscriberCount }}</strong></a></li>
         </ul>
         @if($productsWithoutPhotos > 0)

@@ -25,6 +25,6 @@
   </div>
   <div class="ap-login-photo"><img src="{{ asset('assets/img/slide/slide-3.jpg') }}" alt=""></div>
 </main>
-<script src="{{ asset('assets/js/admin-panel.js') }}?v=2"></script>
+<script src="{{ asset('assets/js/admin-panel.js') }}?v=3"></script>
 </body>
 </html>
