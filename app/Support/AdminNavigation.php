@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\EnquiryStatus;
 use App\Enums\SampleOrderStatus;
+use App\Enums\SamplePaymentStatus;
 use App\Models\Comment;
 use App\Models\Enquiry;
 use App\Models\SampleOrder;
@@ -67,7 +68,7 @@ class AdminNavigation
             'inbox' => $messages + $inquiries,
             'messages' => $messages,
             'inquiries' => $inquiries,
-            'orders' => SampleOrder::query()->where('status', SampleOrderStatus::Paid)->count(),
+            'orders' => SampleOrder::query()->where('status', SampleOrderStatus::Paid)->where('payment_status', SamplePaymentStatus::Paid)->count(),
             'comments' => Comment::query()->where('approved', false)->count(),
         ];
     }

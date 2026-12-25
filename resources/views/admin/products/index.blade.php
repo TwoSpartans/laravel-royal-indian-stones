@@ -60,7 +60,7 @@
                 $photoCount = $product->images->count();
               @endphp
               <tr>
-                <td class="is-check"><input type="checkbox" name="products[]" value="{{ $product->id }}" form="product-bulk" data-bulk-item aria-label="Select {{ $product->name }}"></td>
+                <td class="is-check"><input type="checkbox" name="products[]" value="{{ $product->id }}" form="product-bulk" data-bulk-item @checked(in_array($product->id, (array) old('products'))) aria-label="Select {{ $product->name }}"></td>
                 <td>
                   <div class="ap-item">
                     <span class="ap-item-photo">

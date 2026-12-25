@@ -115,6 +115,8 @@
       return;
     }
     if (form.method !== 'dialog') {
+      /* The browser will ask about the other form's changes. Staying must leave this one ready to use. */
+      if ([...unsaved].some((other) => other !== form)) return;
       unsaved.delete(form);
       progress?.classList.add('is-loading');
       const button = event.submitter;

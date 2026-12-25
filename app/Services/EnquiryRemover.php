@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Enquiry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class EnquiryRemover
@@ -18,6 +19,11 @@ class EnquiryRemover
     {
         DB::transaction(fn () => $enquiries->each(fn (Enquiry $enquiry) => $enquiry->delete()));
 
-        $enquiries->each(fn (Enquiry $enquiry): bool => Storage::deleteDirectory(Enquiry::attachmentDirectory($enquiry->id)));
+        foreach ($enquiries as $enquiry) {
+            $directory = Enquiry::attachmentDirectory($enquiry->id);
+            if (! Storage::deleteDirectory($directory)) {
+                Log::warning('The files of a deleted enquiry could not be removed.', ['directory' => $directory]);
+            }
+        }
     }
 }

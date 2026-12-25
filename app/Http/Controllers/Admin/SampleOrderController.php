@@ -30,10 +30,10 @@ class SampleOrderController extends Controller
         $payment = SamplePaymentStatus::tryFrom($request->string('payment')->toString());
 
         $matches = SampleOrder::query()
-            ->when($list->search !== '', fn (Builder $query) => $query->whereAny(
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains(
+                $query,
                 ['reference', 'customer_name', 'company_name', 'email', 'phone', 'tracking_number', 'razorpay_payment_id'],
-                'like',
-                $list->like(),
+                $list->search,
             ))
             ->when($payment !== null, fn (Builder $query) => $query->where('payment_status', $payment));
         $statusCounts = (clone $matches)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');

@@ -103,6 +103,8 @@ html { -webkit-text-size-adjust: 100%; }
 .ap-crumbs a { color: var(--ap-muted); text-decoration: none; }
 .ap-crumbs a:hover { color: var(--ap-accent-strong); text-decoration: underline; }
 .ap-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.ap-page-head > div { min-width: 0; }
+.ap-page-head h1, .ap-page-head p, .ap-crumbs li { overflow-wrap: anywhere; }
 .ap-page-head p { max-width: 75ch; text-wrap: pretty; margin-top: 6px; color: var(--ap-muted); }
 .ap-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .ap-card { border: 1px solid var(--ap-line); border-radius: var(--ap-radius); background: var(--ap-surface); }
@@ -335,6 +337,7 @@ textarea.ap-input { min-height: 120px; resize: vertical; }
   .ap-filters .ap-field { flex: 1 1 140px; }
   .ap-filters .ap-field.is-wide { flex-basis: 100%; }
   .ap-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ap-table thead a, .ap-table thead input { visibility: hidden; }
   .ap-table, .ap-table tbody { display: block; }
   .ap-table tr { position: relative; display: block; padding: 14px 16px; border-bottom: 1px solid var(--ap-line); }
   .ap-table tbody tr:last-child { border-bottom: 0; }

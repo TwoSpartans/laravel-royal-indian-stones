@@ -26,7 +26,7 @@ class EnquiryController extends Controller
         $state = in_array($request->query('state'), ['new', 'handled'], true) ? $request->query('state') : '';
 
         $matches = Enquiry::query()->messages()
-            ->when($list->search !== '', fn (Builder $query) => $query->whereAny(['reference', 'name', 'email', 'subject', 'message', 'product'], 'like', $list->like()));
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['reference', 'name', 'email', 'subject', 'message', 'product'], $list->search));
         $newCount = (clone $matches)->where('status', EnquiryStatus::New)->count();
         $total = (clone $matches)->count();
 

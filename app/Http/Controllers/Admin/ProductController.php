@@ -37,7 +37,7 @@ class ProductController extends Controller
         $visibility = in_array($request->query('shown'), ['shown', 'hidden'], true) ? $request->query('shown') : '';
 
         $matches = Product::query()
-            ->when($list->search !== '', fn (Builder $query) => $query->whereAny(['name', 'color'], 'like', $list->like()))
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['name', 'color'], $list->search))
             ->when($categoryId > 0, fn (Builder $query) => $query->where('category_id', $categoryId));
         $shownCount = (clone $matches)->where('is_published', true)->count();
         $hiddenCount = (clone $matches)->where('is_published', false)->count();
