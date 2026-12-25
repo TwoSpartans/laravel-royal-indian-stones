@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'kind',
     'finish',
     'sample_size_grade_id',
+    'sample_size_id',
     'quantity',
     'weight_kg',
     'configuration_key',
@@ -38,5 +39,10 @@ class SampleCartItem extends Model
     public function grade(): BelongsTo
     {
         return $this->belongsTo(SampleSizeGrade::class, 'sample_size_grade_id');
+    }
+
+    public function size(): BelongsTo
+    {
+        return $this->belongsTo(SampleSize::class, 'sample_size_id');
     }
 }

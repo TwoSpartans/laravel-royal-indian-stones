@@ -9,20 +9,41 @@ use App\Models\Product;
 use App\Models\ProductSampleConfig;
 use App\Models\ProductSizeGrade;
 use App\Models\SampleSetting;
+use App\Models\SampleSize;
 use App\Models\SampleSizeGrade;
 use App\Support\SampleDefaults;
+use Illuminate\Support\Collection;
 
 class SampleConfiguration
 {
+    /**
+     * Relations needed to resolve a product without further queries.
+     *
+     * @var list<string>
+     */
+    public const RELATIONS = ['category.sampleProfile', 'category.sizeGrades', 'sampleConfig', 'sizeGrades'];
+
+    private ?SampleSetting $settings = null;
+
+    /** @var Collection<int, SampleSize>|null */
+    private ?Collection $offeredSizes = null;
+
+    /** @var Collection<int, SampleSizeGrade>|null */
+    private ?Collection $gradeNames = null;
+
+    public function settings(): SampleSetting
+    {
+        return $this->settings ??= SampleSetting::current();
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function forProduct(Product $product): array
     {
-        SampleDefaults::ensure();
-        $product->loadMissing(['category.sampleProfile', 'sampleConfig', 'images', 'sizeGrades.grade', 'category.sizeGrades.grade']);
+        $product->loadMissing([...self::RELATIONS, 'images']);
 
-        $settings = SampleSetting::current();
+        $settings = $this->settings();
         $profile = $product->category?->sampleProfile;
         $config = $product->sampleConfig;
 
@@ -48,7 +69,11 @@ class SampleConfiguration
             'currency' => $settings->currency,
             'grades' => [],
             'pricing' => $this->standardPricing($settings, $profile, $config),
+            'sizes' => [],
         ];
+        if ($mode === SampleMode::Standard) {
+            $payload['sizes'] = $this->sizes($payload['sample_dimensions'], $payload['pricing'], $config);
+        }
 
         if ($mode === SampleMode::Weight) {
             $payload['grades'] = $this->grades($product, $settings, $profile, $config);
@@ -64,9 +89,39 @@ class SampleConfiguration
 
     public function isOffered(Product $product): bool
     {
-        $config = $this->forProduct($product);
+        $product->loadMissing(self::RELATIONS);
+        $config = $product->sampleConfig;
+        $profile = $product->category?->sampleProfile;
+        $mode = $this->mode($product, $profile, $config);
 
-        return (bool) $config['enabled'] && $config['mode'] !== SampleMode::Disabled->value;
+        return $this->enabled($product, $profile, $config, $mode)
+            && ($mode !== SampleMode::Weight || $this->grades($product, $this->settings(), $profile, $config) !== []);
+    }
+
+    /**
+     * The default size first, then the extra sizes that have a price. A stone with its own dimensions offers only those.
+     *
+     * @param  array{first: float, additional: float}  $pricing
+     * @return list<array{id: int|null, dimensions: string, first: float, additional: float}>
+     */
+    private function sizes(string $dimensions, array $pricing, ?ProductSampleConfig $config): array
+    {
+        $sizes = [['id' => null, 'dimensions' => $dimensions, ...$pricing]];
+        if (filled($config?->sample_dimensions) || $config?->representative_material) {
+            return $sizes;
+        }
+
+        $this->offeredSizes ??= SampleSize::query()->offered()->get();
+        foreach ($this->offeredSizes as $size) {
+            $sizes[] = [
+                'id' => $size->id,
+                'dimensions' => $size->dimensions,
+                'first' => (float) $size->first_price,
+                'additional' => (float) $size->additional_price,
+            ];
+        }
+
+        return $sizes;
     }
 
     private function mode(Product $product, ?CategorySampleProfile $profile, ?ProductSampleConfig $config): SampleMode
@@ -91,7 +146,7 @@ class SampleConfiguration
             return $profile->sample_mode;
         }
 
-        return SampleMode::Standard;
+        return SampleDefaults::modeFor($product->category?->slug);
     }
 
     private function enabled(Product $product, ?CategorySampleProfile $profile, ?ProductSampleConfig $config, SampleMode $mode): bool
@@ -154,12 +209,12 @@ class SampleConfiguration
      */
     private function grades(Product $product, SampleSetting $settings, ?CategorySampleProfile $profile, ?ProductSampleConfig $config): array
     {
-        $grades = SampleSizeGrade::query()->orderBy('position')->get();
+        $this->gradeNames ??= SampleSizeGrade::query()->orderBy('position')->get();
         $categoryGrades = $product->category?->sizeGrades?->keyBy('sample_size_grade_id') ?? collect();
         $productGrades = $product->sizeGrades->keyBy('sample_size_grade_id');
         $available = [];
 
-        foreach ($grades as $grade) {
+        foreach ($this->gradeNames as $grade) {
             $resolved = $this->resolveGrade(
                 $grade,
                 $productGrades->get($grade->id),
@@ -262,7 +317,7 @@ class SampleConfiguration
             'exact_dimensions' => $exact,
             'range_label' => $this->rangeLabel($exact, $minDimension, $maxDimension, $unit),
             'finishes' => $finishes,
-            'image' => $productGrade?->sample_image_path ?: $categoryGrade?->sample_image_path ?: $config?->sample_image_path ?: $product->catalogueImage()?->path,
+            'image' => $productGrade?->sample_image_path ?: $categoryGrade?->sample_image_path ?: $config?->sample_image_path,
             'min_weight_kg' => $minWeight,
             'max_weight_kg' => $maxWeight,
             'weight_increment_kg' => $increment > 0 ? $increment : 1,

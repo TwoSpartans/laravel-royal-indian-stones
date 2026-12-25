@@ -71,7 +71,7 @@ class AdminSampleOrderTest extends TestCase
         $admin = User::factory()->create();
         $values = ['status' => 'shipped', 'payment_status' => 'paid', 'tracking_carrier' => 'DHL', 'tracking_number' => '123'];
 
-        $this->actingAs($admin)->put('/admin/sample-orders/S-1', $values)->assertSessionHas('status', 'Sample order updated.');
+        $this->actingAs($admin)->put('/admin/sample-orders/S-1', $values)->assertSessionHas('status', 'Sample order updated. The customer is being emailed that it has shipped.');
 
         $this->assertNotNull($order->fresh()->shipped_at);
         $this->assertDatabaseHas('sample_order_events', [

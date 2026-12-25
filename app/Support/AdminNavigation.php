@@ -34,6 +34,7 @@ class AdminNavigation
             ['title' => 'Samples', 'items' => [
                 ['label' => 'Pricing and shipping', 'route' => 'admin.sample-settings.edit', 'icon' => 'sliders', 'active' => ['admin.sample-settings.*']],
                 ['label' => 'Sample products', 'route' => 'admin.sample-products.index', 'icon' => 'layers', 'active' => ['admin.sample-products.*', 'admin.sample-categories.*']],
+                ['label' => 'Sample sizes', 'route' => 'admin.sample-sizes.index', 'icon' => 'aspect-ratio', 'active' => ['admin.sample-sizes.*']],
                 ['label' => 'Size grades', 'route' => 'admin.sample-grades.index', 'icon' => 'rulers', 'active' => ['admin.sample-grades.*']],
             ]],
             ['title' => 'Website', 'items' => [

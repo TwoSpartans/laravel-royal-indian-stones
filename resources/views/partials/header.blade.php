@@ -42,7 +42,7 @@
         <li><a href="{{ url('/blog') }}" @class(['active' => ($active ?? '') === 'blog']) @if(($active ?? '') === 'blog') aria-current="page" @endif>Blogs</a></li>
         <li><a href="{{ route('contact') }}" @class(['active' => ($active ?? '') === 'contact']) @if(($active ?? '') === 'contact') aria-current="page" @endif>Contact Us</a></li>
       </ul>
-      <a class="header-sample-cart" href="{{ route('samples.cart') }}" aria-label="Sample cart{{ ($sampleCartCount ?? 0) > 0 ? ', '.$sampleCartCount.' items' : '' }}">
+      <a class="header-sample-cart" href="{{ route('samples.index') }}" aria-label="{{ ($sampleCartCount ?? 0) > 0 ? 'Your samples, '.$sampleCartCount.' chosen' : 'Order samples' }}">
         <i class="bi bi-bag" aria-hidden="true"></i>
         <span class="header-sample-cart-count" data-sample-cart-count @if(($sampleCartCount ?? 0) < 1) hidden @endif>{{ $sampleCartCount ?? 0 }}</span>
       </a>

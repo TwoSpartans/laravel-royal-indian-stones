@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SampleCountry;
 use App\Models\SampleOrder;
 use App\Models\User;
+use App\Services\SampleOrderMailer;
 use App\Support\AdminList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -65,8 +66,9 @@ class SampleOrderController extends Controller
         ]);
     }
 
-    public function update(Request $request, SampleOrder $sampleOrder): RedirectResponse
+    public function update(Request $request, SampleOrder $sampleOrder, SampleOrderMailer $mailer): RedirectResponse
     {
+        $wasShipped = $sampleOrder->shipped_at !== null;
         $changed = DB::transaction(function () use ($request, $sampleOrder): bool {
             $order = SampleOrder::query()->whereKey($sampleOrder->id)->lockForUpdate()->firstOrFail();
             $data = $request->validate([
@@ -83,6 +85,13 @@ class SampleOrderController extends Controller
 
             return $this->apply($order, $data, $request->user());
         });
+
+        $order = $sampleOrder->fresh();
+        if (! $wasShipped && $order->shipped_at !== null) {
+            $mailer->shipped($order);
+
+            return back()->with('status', 'Sample order updated. The customer is being emailed that it has shipped.');
+        }
 
         return back()->with('status', $changed ? 'Sample order updated.' : 'Nothing was changed.');
     }

@@ -101,7 +101,7 @@
         <div class="product-actions">
           <button type="button" class="ris-button product-quote" data-open-inquiry data-product="{{ $product->slug }}" data-track="quote_click">Request Bulk &amp; Export Quote</button>
           @if($sampleOffered ?? false)
-            <button type="button" class="ris-button ris-button-secondary product-sample" data-open-sample data-product="{{ $product->slug }}" data-track="sample_click">Order a Sample</button>
+            <a class="ris-button ris-button-secondary product-sample" href="{{ route('samples.index', ['q' => $product->name]) }}" data-rs-open="{{ $product->slug }}" data-product="{{ $product->slug }}" data-track="sample_click">Order a Sample</a>
           @endif
         </div>
         <p class="product-order-note">Natural stone varies in shade and texture. Confirm the finish, dimensions and quantity with our team. <a href="{{ route('contact', ['product' => $product->slug]) }}">Prefer the full contact form?</a></p>
@@ -293,3 +293,22 @@
   </script>
   @endpush
 @endif
+
+@push('head')
+<link href="{{ asset('assets/css/inquiry.css') }}?v=1" rel="stylesheet">
+@if($sampleOffered ?? false)
+<link href="{{ asset('assets/css/samples.css') }}?v=10" rel="stylesheet">
+@endif
+@endpush
+
+@push('modals')
+@include('partials.bulk-inquiry')
+@includeWhen($sampleOffered ?? false, 'samples.partials.dialog')
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/inquiry.js') }}?v=1" defer></script>
+@if($sampleOffered ?? false)
+<script src="{{ asset('assets/js/samples.js') }}?v=10" defer></script>
+@endif
+@endpush

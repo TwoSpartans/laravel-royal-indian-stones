@@ -19,6 +19,8 @@
       <label><input type="checkbox" name="shipping_is_free" value="1" @checked(old('shipping_is_free', $settings->shipping_is_free))> Free international shipping</label>
     </div>
     <div class="col-md-3"><label class="form-label" for="shipping_amount">Shipping amount if not free (USD)</label><input class="form-control" id="shipping_amount" name="shipping_amount" value="{{ old('shipping_amount', $settings->shipping_amount) }}"></div>
+    <div class="col-md-4"><label class="form-label" for="dispatch_time">Dispatch time</label><input class="form-control" id="dispatch_time" name="dispatch_time" value="{{ old('dispatch_time', $settings->dispatch_time) }}" maxlength="120" placeholder="5–7 working days"></div>
+    <div class="col-md-8"><label class="form-label" for="refund_note">Refund note</label><input class="form-control" id="refund_note" name="refund_note" value="{{ old('refund_note', $settings->refund_note) }}" maxlength="255"></div>
     <div class="col-12"><label class="form-label" for="variation_disclaimer">Natural stone disclaimer</label><textarea class="form-control" id="variation_disclaimer" name="variation_disclaimer" rows="3">{{ old('variation_disclaimer', $settings->variation_disclaimer) }}</textarea></div>
     <div class="col-12"><label class="form-label" for="weight_piece_disclaimer">Weight and piece-count disclaimer</label><textarea class="form-control" id="weight_piece_disclaimer" name="weight_piece_disclaimer" rows="3">{{ old('weight_piece_disclaimer', $settings->weight_piece_disclaimer) }}</textarea></div>
   </div>
@@ -28,7 +30,7 @@
       <div class="col-md-3"><label><input type="checkbox" name="supported_countries[]" value="{{ $country->iso2 }}" @checked($country->is_supported)> {{ $country->name }}</label></div>
     @endforeach
   </div>
-  <p class="mt-3 text-muted">Razorpay mode: {{ config('services.razorpay.mode', 'test') }}. Keys stay in the environment file. Payment remains unavailable until test keys are present.</p>
+  <p class="mt-3 text-muted">Razorpay mode: {{ config('services.razorpay.mode', 'test') }}. Keys stay in the environment file. Live payments also need RAZORPAY_MODE set to live on the production site.</p>
   <button class="btn btn-dark mt-3" type="submit">Save settings</button>
 </form>
 @endsection

@@ -234,6 +234,7 @@ textarea.ap-input { min-height: 120px; resize: vertical; }
 .ap-files .bi { margin-right: 4px; }
 .ap-files li { padding: 4px 0; overflow-wrap: anywhere; }
 .ap-form { display: grid; gap: 16px; }
+.ap-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
 .ap-thread { margin: 0; padding: 0; list-style: none; }
 .ap-thread li { padding: 14px 24px; border-bottom: 1px solid var(--ap-line); }
 .ap-thread:last-child li:last-child { border-bottom: 0; }

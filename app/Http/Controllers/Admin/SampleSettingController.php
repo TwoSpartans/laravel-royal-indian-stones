@@ -36,6 +36,8 @@ class SampleSettingController extends Controller
             'combine_matching_weight_rules' => ['sometimes', 'boolean'],
             'shipping_is_free' => ['sometimes', 'boolean'],
             'shipping_amount' => ['nullable', 'numeric', 'min:0'],
+            'dispatch_time' => ['nullable', 'string', 'max:120'],
+            'refund_note' => ['nullable', 'string', 'max:255'],
             'variation_disclaimer' => ['nullable', 'string', 'max:1000'],
             'weight_piece_disclaimer' => ['nullable', 'string', 'max:1000'],
             'supported_countries' => ['nullable', 'array'],

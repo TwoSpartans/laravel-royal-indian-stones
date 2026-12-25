@@ -772,3 +772,12 @@ a.about-principle:hover{transform:none}
 .page-body .entry-content .rich-spec th,.page-body .entry-content .rich-spec td{display:table-cell}
 .page-body .blog .entry-content .rich-spec__title{margin:0 0 .85rem}
 .page-body .entry-content .rich-gallery__card figcaption{margin:.45rem 0 0;color:#574741;font-size:.95rem;line-height:1.35}
+
+.header-sample-cart{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:8px;color:var(--ris-ink);text-decoration:none}
+#navbar .header-sample-cart i{margin:0;font-size:1.375rem;line-height:1}
+.header-sample-cart-count{position:absolute;top:4px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--ris-accent);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.product-actions{display:flex;flex-direction:column;gap:10px;margin:0 0 12px}
+.product-actions .ris-button{width:100%}
+.ris-button-secondary{background:transparent;color:var(--ris-accent);border-color:var(--ris-accent)}
+.ris-button-secondary:hover,.ris-button-secondary:focus{background:var(--ris-accent);color:#fff}
+@media(max-width:767px){.header-sample-cart{margin-left:0}}
