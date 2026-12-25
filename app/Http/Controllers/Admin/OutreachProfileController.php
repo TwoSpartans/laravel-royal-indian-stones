@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\OutreachProfileKind;
 use App\Http\Controllers\Controller;
 use App\Models\OutreachProfile;
+use App\Support\AdminList;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,12 +14,31 @@ use Illuminate\View\View;
 
 class OutreachProfileController extends Controller
 {
-    public function index(Request $request): View
+    private const SORTS = ['name', '-name', 'checked', '-checked'];
+
+    private const FILTERS = ['kind'];
+
+    public function index(Request $request): View|RedirectResponse
     {
-        return view('admin.outreach.profiles', [
-            'profiles' => OutreachProfile::query()->orderBy('name')->get(),
+        $list = AdminList::from($request, self::SORTS, self::FILTERS);
+        $kind = OutreachProfileKind::tryFrom($request->string('kind')->toString());
+
+        $matches = OutreachProfile::query()
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['name', 'url', 'gap'], $list->search));
+        $counts = (clone $matches)->toBase()->selectRaw('kind, count(*) as total')->groupBy('kind')->pluck('total', 'kind')->all();
+
+        $profiles = $list->paginate($matches
+            ->when($kind, fn (Builder $query) => $query->where('kind', $kind))
+            ->orderBy($list->sortKey() === 'checked' ? 'last_checked_on' : 'name', $list->direction())
+            ->orderBy('id', $list->direction()));
+
+        return $list->lastPageRedirect($profiles) ?? view('admin.outreach.profiles', [
+            'profiles' => $profiles,
+            'list' => $list,
+            'kind' => $kind?->value ?? '',
+            'counts' => ['' => array_sum($counts), ...$counts],
             'editing' => $this->editing($request),
-            'kinds' => OutreachProfileKind::cases(),
+            'kinds' => collect(OutreachProfileKind::cases())->mapWithKeys(fn (OutreachProfileKind $case): array => [$case->value => $case->label()])->all(),
         ]);
     }
 
@@ -25,21 +46,26 @@ class OutreachProfileController extends Controller
     {
         OutreachProfile::query()->create($this->validated($request));
 
-        return redirect()->route('admin.outreach.profiles.index')->with('status', 'Profile saved.');
+        return $this->backToList($request)->with('status', 'Profile saved.');
     }
 
     public function update(Request $request, OutreachProfile $profile): RedirectResponse
     {
         $profile->update($this->validated($request));
 
-        return redirect()->route('admin.outreach.profiles.index')->with('status', 'Profile updated.');
+        return $this->backToList($request)->with('status', 'Profile updated.');
     }
 
-    public function destroy(OutreachProfile $profile): RedirectResponse
+    public function destroy(Request $request, OutreachProfile $profile): RedirectResponse
     {
         $profile->delete();
 
-        return redirect()->route('admin.outreach.profiles.index')->with('status', 'Profile deleted.');
+        return $this->backToList($request)->with('status', 'Profile deleted.');
+    }
+
+    private function backToList(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.outreach.profiles.index', AdminList::from($request, self::SORTS, self::FILTERS)->parameters);
     }
 
     private function editing(Request $request): ?OutreachProfile

@@ -9,6 +9,8 @@ use App\Models\SitemapRun;
 use App\Services\Sitemap\SitemapPublisher;
 use App\Services\Sitemap\SitemapStore;
 use App\Services\Sitemap\SitemapValidator;
+use App\Support\AdminList;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,17 +31,44 @@ class SitemapController extends Controller
         return view('admin.sitemap.index', $this->dashboard($store));
     }
 
-    public function exclusions(): View
+    public function exclusions(Request $request): View|RedirectResponse
     {
-        return view('admin.sitemap.exclusions', [
-            'exclusions' => SitemapExclusion::query()->orderBy('sitemap_group')->orderBy('loc')->limit(200)->get(),
+        $list = AdminList::from($request, ['group', '-group', 'address', '-address'], ['group']);
+        $group = SitemapGroup::tryFrom($request->string('group')->toString())?->value ?? '';
+
+        $matches = SitemapExclusion::query()
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['loc', 'reason'], $list->search));
+        $counts = (clone $matches)->toBase()->selectRaw('sitemap_group, count(*) as total')->groupBy('sitemap_group')->pluck('total', 'sitemap_group')->all();
+
+        $exclusions = $list->paginate($matches
+            ->when($group !== '', fn (Builder $query) => $query->where('sitemap_group', $group))
+            ->orderBy($list->sortKey() === 'address' ? 'loc' : 'sitemap_group', $list->direction())
+            ->orderBy('loc')
+            ->orderBy('id'));
+
+        return $list->lastPageRedirect($exclusions) ?? view('admin.sitemap.exclusions', [
+            'exclusions' => $exclusions,
+            'list' => $list,
+            'group' => $group,
+            'counts' => ['' => array_sum($counts), ...$counts],
         ]);
     }
 
-    public function history(): View
+    public function history(Request $request): View|RedirectResponse
     {
-        return view('admin.sitemap.history', [
-            'runs' => SitemapRun::query()->orderByDesc('id')->limit(50)->get(),
+        $list = AdminList::from($request, ['-finished', 'finished'], ['result']);
+        $result = in_array($request->query('result'), ['success', 'failed'], true) ? $request->query('result') : '';
+        $counts = SitemapRun::query()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->all();
+
+        $runs = $list->paginate(SitemapRun::query()
+            ->when($result !== '', fn (Builder $query) => $query->where('status', $result))
+            ->orderBy('id', $list->direction()));
+
+        return $list->lastPageRedirect($runs) ?? view('admin.sitemap.history', [
+            'runs' => $runs,
+            'list' => $list,
+            'result' => $result,
+            'counts' => ['' => array_sum($counts), ...$counts],
         ]);
     }
 

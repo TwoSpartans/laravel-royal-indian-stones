@@ -12,9 +12,10 @@ use Illuminate\View\View;
 
 class PostCategoryController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('admin.post-categories.index', [
+            'editing' => $request->filled('edit') ? PostCategory::query()->find($request->integer('edit')) : null,
             'categories' => PostCategory::query()->withCount('posts')->orderBy('name')->get(),
         ]);
     }
@@ -23,21 +24,21 @@ class PostCategoryController extends Controller
     {
         PostCategory::query()->create($this->validated($request, null));
 
-        return back()->with('status', 'Category saved.');
+        return redirect()->route('admin.post-categories.index')->with('status', 'Category saved.');
     }
 
     public function update(Request $request, PostCategory $postCategory): RedirectResponse
     {
         $postCategory->update($this->validated($request, $postCategory));
 
-        return back()->with('status', 'Category updated.');
+        return redirect()->route('admin.post-categories.index')->with('status', 'Category updated.');
     }
 
     public function destroy(PostCategory $postCategory): RedirectResponse
     {
         $postCategory->delete();
 
-        return back()->with('status', 'Category deleted.');
+        return redirect()->route('admin.post-categories.index')->with('status', 'Category deleted.');
     }
 
     /**

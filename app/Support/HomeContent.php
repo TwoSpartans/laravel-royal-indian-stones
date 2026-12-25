@@ -256,7 +256,7 @@ final class HomeContent
         return [
             'key' => 'explore',
             'title' => 'Explore the collection',
-            'intro' => 'Edit the section introduction and manage the category images as a visual collection.',
+            'intro' => 'The heading and paragraph above the category cards. Leave a field empty to keep the original words.',
             'save' => 'Save section',
             'kind' => 'explore',
             'fields' => $this->fields('explore', ['heading', 'body']),
@@ -280,7 +280,7 @@ final class HomeContent
         return [
             'key' => 'stones',
             'title' => 'Natural Indian Stones',
-            'intro' => 'Manage item names, homepage photos, descriptions and existing page links.',
+            'intro' => 'The heading and paragraph above the stone cards. Leave a field empty to keep the original words.',
             'save' => 'Save section',
             'kind' => 'stones',
             'fields' => $this->fields('stones', ['heading', 'body']),

@@ -5,6 +5,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cancelSchedule, fetchProductCards, publishArticle, requestPreview, scheduleArticle, submitArticle, uploadMedia } from './api';
+import { confirmDialog } from './confirmDialog';
 import {
   blockAt,
   blockSnapshots,
@@ -238,7 +239,7 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
   const slugTouched = useRef(false);
   const outlineTimer = useRef<number | null>(null);
   const articleRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const [titleField, setTitleField] = useState<HTMLTextAreaElement | null>(null);
   const drawerOpener = useRef<HTMLElement | null>(null);
   const blockSearchRef = useRef<HTMLInputElement>(null);
 
@@ -702,26 +703,22 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
   }, []);
 
   useLayoutEffect(() => {
-    const element = titleRef.current;
+    if (!titleField) {
+      return;
+    }
     const fit = () => {
-      if (!element) {
-        return;
-      }
-      element.style.height = 'auto';
-      element.style.height = `${element.scrollHeight}px`;
+      titleField.style.height = 'auto';
+      titleField.style.height = `${titleField.scrollHeight}px`;
     };
     fit();
-    let cancelled = false;
-    void document.fonts?.ready.then(() => {
-      if (!cancelled) {
-        fit();
-      }
-    });
+    document.fonts?.addEventListener('loadingdone', fit);
+    window.addEventListener('resize', fit);
 
     return () => {
-      cancelled = true;
+      document.fonts?.removeEventListener('loadingdone', fit);
+      window.removeEventListener('resize', fit);
     };
-  }, [meta.title, compact, focusMode]);
+  }, [titleField, meta.title, compact, focusMode]);
 
   useEffect(() => {
     if (!compact) {
@@ -1013,7 +1010,7 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
   };
 
   const cancelScheduled = async () => {
-    if (!window.confirm('Cancel the schedule? The article goes back to draft and will not publish on its own.')) {
+    if (!(await confirmDialog('Cancel the schedule?', 'The article goes back to draft and will not publish on its own.', 'Cancel the schedule'))) {
       return;
     }
     const result = await runPublishing('cancel', () => cancelSchedule(bootstrap));
@@ -1126,7 +1123,7 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
           <a href={bootstrap.routes.back} className="studio-icon-btn" aria-label="Back to posts" title="Back to posts">
             <Icon name="arrow-left" />
           </a>
-          <p className="studio-identity">Blog Studio</p>
+          <h1 className="studio-identity">Blog Studio</h1>
           <div className="studio-modes" role="group" aria-label="Studio mode">
             <button type="button" aria-pressed={mode === 'write'} className={mode === 'write' ? 'is-active' : ''} onClick={() => chooseMode('write')}>Write</button>
             <button type="button" aria-pressed={mode === 'design'} className={mode === 'design' ? 'is-active' : ''} onClick={() => chooseMode('design')}>Design</button>
@@ -1247,9 +1244,11 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
                   type="button"
                   className="studio-btn"
                   onClick={() => {
-                    if (window.confirm('Replace the other changes with your version? Their edits will be lost.')) {
-                      void save.overwriteConflict();
-                    }
+                    void confirmDialog('Keep your version?', 'It replaces the other changes, and those edits will be lost.', 'Keep my version').then((agreed) => {
+                      if (agreed) {
+                        void save.overwriteConflict();
+                      }
+                    });
                   }}
                 >
                   Keep my version
@@ -1312,13 +1311,6 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
         ) : null}
       </div>
 
-      <nav className="studio-workflow" aria-label="Article workflow">
-        <button type="button" onClick={() => { chooseMode('write'); setRailTab('templates'); }}>Template</button>
-        <button type="button" onClick={() => chooseMode('write')}>Build</button>
-        <button type="button" onClick={() => chooseMode('design')}>Design</button>
-        <button type="button" onClick={() => chooseMode('optimize')}>Optimize</button>
-        <button type="button" onClick={() => setPublishOpen(true)}>Publish</button>
-      </nav>
       <ReadinessBar
         items={quality.items}
         onOpen={(item) => {
@@ -1499,7 +1491,7 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
             <label className="sr-only" htmlFor="studio-title">Article title</label>
             <textarea
               id="studio-title"
-              ref={titleRef}
+              ref={setTitleField}
               rows={1}
               className="studio-title font-brand"
               placeholder="Untitled article"

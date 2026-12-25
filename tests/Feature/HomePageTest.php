@@ -288,11 +288,9 @@ class HomePageTest extends TestCase
             ->assertSee('Sandstone, limestone, marble, granite, slate and the other stones we cut in India, chosen for floors, walls, roofs and gardens.')
             ->assertSee('name="copy[explore][heading]"', false)
             ->assertSee('name="copy[explore][body]"', false)
-            ->assertSee('12 category cards')
-            ->assertSee('12 total')
-            ->assertSee('Category cards')
-            ->assertSee('Homepage description')
-            ->assertSee('Catalogue destination')
+            ->assertSee('Category cards (12)')
+            ->assertSee('Photo description')
+            ->assertSee('Names and links come from the catalogue.')
             ->assertSee('name="alt[explore][stone-soap]"', false)
             ->assertSee('name="photo[explore][stone-soap]"', false)
             ->assertSeeInOrder([
@@ -376,10 +374,10 @@ class HomePageTest extends TestCase
                 ->assertOk()
                 ->assertSee('value="Stones for the courtyard"', false)
                 ->assertSee('Warm Agra sandstone')
-                ->assertSee('Homepage photograph')
+                ->assertSee('Home page photo')
                 ->assertSee($path, false)
                 ->assertSee($catalogueImage, false)
-                ->assertSee('Use the original photograph')
+                ->assertSee('Use the original photo')
                 ->assertSee('/sandstone', false);
         } finally {
             $this->deleteUploaded(is_string($path) ? $path : null);
@@ -419,7 +417,7 @@ class HomePageTest extends TestCase
             ->assertSee('value="Stones for the courtyard"', false)
             ->assertSee('Cut in India for floors and walls.')
             ->assertSee('Warm Agra sandstone')
-            ->assertSee('class="home-file-input is-invalid" id="photo-explore-sandstone"', false)
+            ->assertSee('aria-describedby="photo-explore-sandstone-help photo-explore-sandstone-error"  aria-invalid="true"', false)
             ->assertDontSee('data-home-panel="hero" data-open="1"', false);
 
         $this->assertDatabaseCount('home_images', 0);
@@ -496,7 +494,7 @@ class HomePageTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.home.edit'))
             ->assertOk()
-            ->assertSee('Section content')
+            ->assertSee('Supplier line')
             ->assertSee('Live section preview')
             ->assertSee('value="Stone from Jodhpur"', false)
             ->assertSee('Cut and packed in the workshop.')
@@ -534,7 +532,7 @@ class HomePageTest extends TestCase
             ->assertSee('value="Stone from Jodhpur"', false)
             ->assertDontSee('name="copy[supplier][button_label]"', false)
             ->assertSee('<b>Workshop notes</b>')
-            ->assertSee('class="home-input home-supplier-paragraph is-invalid" id="supplier-body"', false)
+            ->assertSee('id="supplier-body-error"', false)
             ->assertSee('data-home-panel="supplier" data-open="1"', false)
             ->assertDontSee('data-home-panel="hero" data-open="1"', false);
 
@@ -576,11 +574,11 @@ class HomePageTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.home.edit'))
             ->assertOk()
-            ->assertSee('Home page editor')
+            ->assertSee('Each tab is saved on its own.')
             ->assertSee('Slide library')
-            ->assertSee('Save section')
-            ->assertSee('Discard')
-            ->assertSee('Preview sizes')
+            ->assertSee('Save opening slides')
+            ->assertSee('Discard changes')
+            ->assertSee('Compare sizes')
             ->assertDontSee('Link & Metadata')
             ->assertSee('Live homepage preview')
             ->assertSee('value="Quiet floors."', false)
@@ -678,7 +676,7 @@ class HomePageTest extends TestCase
                 ->assertOk()
                 ->assertSee('White marble.')
                 ->assertSee($path, false)
-                ->assertSee('Use the original photograph');
+                ->assertSee('Use the original photo');
 
             $this->get('/')
                 ->assertOk()
@@ -704,8 +702,7 @@ class HomePageTest extends TestCase
             ->get(route('admin.home.edit'));
 
         $response->assertOk()
-            ->assertSee('Stone application cards')
-            ->assertSee('14 total')
+            ->assertSee('Stone application cards (14)')
             ->assertSee('Search by name or page')
             ->assertSee('name="copy[stones][heading]"', false)
             ->assertSee('name="copy[stones][body]"', false)
@@ -714,7 +711,7 @@ class HomePageTest extends TestCase
             ->assertSee('name="alt[stones][index-stone-mosaic]"', false)
             ->assertSee('name="photo[stones][index-stone-wall-panel]"', false)
             ->assertSee('kandla-grey-sandstone-wall-panels.jpg', false)
-            ->assertSee('The destination page must already exist before assigning this card.')
+            ->assertSee('The page must already exist.')
             ->assertSee('Shaped over millions of years, natural Indian stone brings distinct textures to walls, pathways, roofs and architectural details.', false)
             ->assertDontSee('Add item')
             ->assertDontSee('Grid view');
@@ -747,7 +744,7 @@ class HomePageTest extends TestCase
             ->assertSee('value="Garden kerb"', false)
             ->assertSee('value="/not-a-real-page"', false)
             ->assertSee('id="link-stones-index-stone-kerb"', false)
-            ->assertSee('is-invalid', false);
+            ->assertSee('id="link-stones-index-stone-kerb-error"', false);
 
         $this->assertSame(0, HomeImage::query()->where('section', 'stones')->count());
         $this->assertSame(0, HomeSection::query()->where('key', 'stones')->count());
@@ -788,9 +785,9 @@ class HomePageTest extends TestCase
             $this->actingAs($admin)
                 ->get(route('admin.home.edit'))
                 ->assertOk()
-                ->assertSee('Homepage photograph')
+                ->assertSee('Home page photo')
                 ->assertSee($path, false)
-                ->assertSee('Use the original photograph')
+                ->assertSee('Use the original photo')
                 ->assertSee('value="Grey wall panels"', false);
         } finally {
             $this->deleteUploaded(is_string($path) ? $path : null);

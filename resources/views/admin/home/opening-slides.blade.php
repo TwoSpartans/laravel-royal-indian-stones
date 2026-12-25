@@ -28,7 +28,7 @@
       return $submitted === '' ? $fallback : $submitted;
   };
   $slideCount = count($group['items']);
-  $countLabel = str_pad((string) ($activeIndex + 1), 2, '0', STR_PAD_LEFT).' / '.str_pad((string) $slideCount, 2, '0', STR_PAD_LEFT);
+  $countLabel = ($activeIndex + 1).' of '.$slideCount;
   $editorSlides = [];
   foreach ($group['items'] as $index => $item) {
       $defaults = $item['defaults'];
@@ -87,33 +87,18 @@
   }
 @endphp
 
-<form id="home-panel-hero" class="home-editor-form home-panel home-card{{ $openSection === 'hero' ? ' is-open' : '' }}" method="post" enctype="multipart/form-data" action="{{ route('admin.home.update', $group['key']) }}" data-home-panel="hero"@if($openSection === 'hero') data-open="1"@endif role="tabpanel" aria-labelledby="home-tab-hero" autocomplete="off">
+<form id="home-panel-hero" class="home-editor-form home-panel{{ $openSection === 'hero' ? ' is-open' : '' }}" method="post" enctype="multipart/form-data" action="{{ route('admin.home.update', $group['key']) }}" data-home-panel="hero"@if($openSection === 'hero') data-open="1"@endif role="tabpanel" aria-labelledby="home-tab-hero" autocomplete="off">
   @csrf
   @method('PUT')
-  <div class="home-card-head">
-    <div class="home-card-title">
-      <span class="home-index">01</span>
-      <div>
-        <h2 id="home-hero-title">{{ $group['title'] }}</h2>
-        <p>{{ $group['intro'] }}</p>
+  <div class="home-slides">
+    <section class="ap-card" aria-labelledby="home-slide-library">
+      <div class="ap-card-head">
+        <div>
+          <h2 id="home-slide-library">Slide library</h2>
+          <p class="ap-help">In the order visitors see them.</p>
+        </div>
       </div>
-    </div>
-    <div class="home-card-tools">
-      <span class="home-order">{{ $slideCount }} {{ $slideCount === 1 ? 'slide' : 'slides' }} · Homepage order</span>
-      <button class="home-btn home-btn-quiet" type="button" data-discard disabled>Discard</button>
-      <button class="home-btn home-btn-primary" type="submit" data-save>
-        <i class="bi bi-check2" aria-hidden="true"></i>
-        Save section
-      </button>
-    </div>
-  </div>
-
-  <div class="home-studio-grid">
-    <section class="home-column home-library" aria-labelledby="home-slide-library">
-      <div class="home-column-head">
-        <h3 id="home-slide-library">Slide library</h3>
-      </div>
-      <div class="home-library-list" role="listbox" aria-label="Opening slides" aria-orientation="vertical" data-slide-list>
+      <div class="home-library" role="listbox" aria-label="Opening slides" aria-orientation="vertical" data-slide-list>
         @foreach($group['items'] as $index => $item)
           @php
             $thumb = $picture($item['image']);
@@ -121,235 +106,123 @@
             $restore = old('restore.'.$group['key'].'.'.$item['slot']);
             $useOriginal = is_string($restore) && $restore !== '' && $restore !== '0';
             $thumbSrc = $useOriginal ? $fallbackThumb : ($thumb !== '' ? $thumb : $fallbackThumb);
-            $libraryTitle = $display($item['slot'], 'title', $item['title'], $item['defaults']['title']);
-            $libraryState = $useOriginal || ! $item['custom'] ? 'Original photograph' : 'Image replaced';
             $selected = $item['slot'] === $activeSlot;
           @endphp
-          <button class="home-library-item{{ $selected ? ' is-active' : '' }}" type="button" role="option" data-select-slide="{{ $item['slot'] }}" aria-selected="{{ $selected ? 'true' : 'false' }}" id="home-slide-option-{{ $item['slot'] }}">
+          <button class="{{ $selected ? 'is-active' : '' }}" type="button" role="option" data-select-slide="{{ $item['slot'] }}" aria-selected="{{ $selected ? 'true' : 'false' }}" id="home-slide-option-{{ $item['slot'] }}">
             @if($thumbSrc !== '')
-              <img src="{{ $thumbSrc }}" alt="" width="72" height="52" data-library-thumb @if($index > 0) loading="lazy" @endif>
+              <img src="{{ $thumbSrc }}" alt="" width="72" height="54" data-library-thumb @if($index > 0) loading="lazy" @endif>
             @else
               <span class="home-library-missing" data-library-missing>No photo</span>
             @endif
-            <span class="home-library-copy">
-              <strong data-library-title>{{ str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT) }}. {{ $libraryTitle }}</strong>
-              <span data-library-state>{{ $libraryState }}</span>
+            <span>
+              <strong data-library-title>{{ $index + 1 }}. {{ $display($item['slot'], 'title', $item['title'], $item['defaults']['title']) }}</strong>
+              <small data-library-state>{{ $useOriginal || ! $item['custom'] ? 'Original photo' : 'Your photo' }}</small>
             </span>
           </button>
         @endforeach
       </div>
-      <p class="home-library-foot">Showing all {{ $slideCount }} {{ $slideCount === 1 ? 'slide' : 'slides' }}</p>
     </section>
 
-    <section class="home-column home-editor" aria-labelledby="home-editor-title">
-      <div class="home-column-head home-editor-heading">
-        <h3 id="home-editor-title" data-editor-title>Edit slide {{ str_pad((string) ($activeIndex + 1), 2, '0', STR_PAD_LEFT) }}</h3>
-        <span class="home-current">Current slide</span>
+    <section class="ap-card" aria-labelledby="home-editor-title">
+      <div class="ap-card-head">
+        <div>
+          <h2 id="home-editor-title" data-editor-title>Slide {{ $activeIndex + 1 }}</h2>
+          <p class="ap-help">Leave a field empty to keep the original words.</p>
+        </div>
       </div>
-      <div class="home-editor-tabs" role="tablist" aria-label="Slide fields" data-editor-tabs>
-        <button type="button" role="tab" id="home-editor-tab-content" data-editor-tab="content" aria-selected="{{ $activeTab === 'content' ? 'true' : 'false' }}" aria-controls="home-{{ $activeSlot }}-content" tabindex="{{ $activeTab === 'content' ? '0' : '-1' }}">
-          Content
-          <span class="home-tab-dot" @unless($tabHasError('content')) hidden @endunless></span>
-        </button>
-        <button type="button" role="tab" id="home-editor-tab-image" data-editor-tab="image" aria-selected="{{ $activeTab === 'image' ? 'true' : 'false' }}" aria-controls="home-{{ $activeSlot }}-image" tabindex="{{ $activeTab === 'image' ? '0' : '-1' }}">
-          Images
-          <span class="home-tab-dot" @unless($tabHasError('image')) hidden @endunless></span>
-        </button>
+      <div class="ap-tabs" role="tablist" aria-label="Slide fields" data-editor-tabs>
+        @foreach(['content' => 'Words', 'image' => 'Photo'] as $tab => $label)
+          <button type="button" role="tab" @class(['has-error' => $tabHasError($tab)]) id="home-editor-tab-{{ $tab }}" data-editor-tab="{{ $tab }}" aria-selected="{{ $activeTab === $tab ? 'true' : 'false' }}" aria-controls="home-{{ $activeSlot }}-{{ $tab }}" tabindex="{{ $activeTab === $tab ? '0' : '-1' }}">{{ $label }}</button>
+        @endforeach
       </div>
 
       @foreach($group['items'] as $item)
         @php
           $defaults = $item['defaults'];
-          $selected = $item['slot'] === $activeSlot;
+          $slot = $item['slot'];
           $currentImage = $picture($item['image']);
           $fallbackImage = $picture($defaults['image'] ?? '');
-          $restore = old('restore.'.$group['key'].'.'.$item['slot']);
+          $restore = old('restore.'.$group['key'].'.'.$slot);
           $useOriginal = is_string($restore) && $restore !== '' && $restore !== '0';
-          $frameSrc = $useOriginal ? $fallbackImage : ($currentImage !== '' ? $currentImage : $fallbackImage);
-          $frameAlt = $display($item['slot'], 'alt', $item['alt'], $defaults['alt']);
-          $frameState = $useOriginal || ! $item['custom'] ? 'Original photograph' : 'Image replaced';
+          $fields = array_filter([
+              'eyebrow' => ['Small line above the title', 80, $item['eyebrow'], $defaults['eyebrow'], null, null],
+              'title' => ['Title', 160, $item['title'], $defaults['title'], null, null],
+              'subtitle' => $item['second_line'] ? ['Second line of the title', 120, $item['subtitle'], $defaults['subtitle'], null, null] : null,
+              'body' => ['Paragraph', 500, $item['text'], $defaults['text'], 4, null],
+              'button_label' => ['Button', 80, $item['label'], $defaults['label'], null, null],
+              'link' => ['Page the button opens', 200, $item['url'], $defaults['url'], null, 'The page must already exist, such as /sandstone.'],
+              'alt' => ['Photo description', 180, $item['alt'], $defaults['alt'], null, 'Read aloud to visitors who cannot see the photo.'],
+          ]);
         @endphp
-        <div class="home-slide-fields{{ $selected ? ' is-active' : '' }}" data-slide="{{ $item['slot'] }}">
-          <div class="home-editor-tabpanel{{ $activeTab === 'content' ? ' is-active' : '' }}" data-tab="content" id="home-{{ $item['slot'] }}-content" role="tabpanel" aria-labelledby="home-editor-tab-content">
-            <div class="home-field">
-              <div class="home-field-label">
-                <label for="eyebrow-{{ $group['key'] }}-{{ $item['slot'] }}">Eyebrow</label>
-                <span>Small label above title</span>
-              </div>
-              <input class="home-input{{ $errors->has('eyebrow.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="eyebrow-{{ $group['key'] }}-{{ $item['slot'] }}" name="eyebrow[{{ $group['key'] }}][{{ $item['slot'] }}]" value="{{ old('eyebrow.'.$group['key'].'.'.$item['slot'], $item['eyebrow']) }}" maxlength="80" placeholder="{{ $defaults['eyebrow'] }}" data-field="eyebrow" @if($errors->has('eyebrow.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>
-              @error('eyebrow.'.$group['key'].'.'.$item['slot'])
-                <p class="home-field-error">{{ $message }}</p>
-              @enderror
-            </div>
-            <div class="home-field">
-              <div class="home-field-label">
-                <label for="title-{{ $group['key'] }}-{{ $item['slot'] }}">Title</label>
-                <span>Hero heading</span>
-              </div>
-              <input class="home-input{{ $errors->has('title.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="title-{{ $group['key'] }}-{{ $item['slot'] }}" name="title[{{ $group['key'] }}][{{ $item['slot'] }}]" value="{{ old('title.'.$group['key'].'.'.$item['slot'], $item['title']) }}" maxlength="160" placeholder="{{ $defaults['title'] }}" data-field="title" @if($errors->has('title.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>
-              @error('title.'.$group['key'].'.'.$item['slot'])
-                <p class="home-field-error">{{ $message }}</p>
-              @enderror
-            </div>
-            @if($item['second_line'])
-              <div class="home-field">
-                <div class="home-field-label">
-                  <label for="subtitle-{{ $group['key'] }}-{{ $item['slot'] }}">Second line</label>
-                  <span>Optional</span>
-                </div>
-                <input class="home-input{{ $errors->has('subtitle.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="subtitle-{{ $group['key'] }}-{{ $item['slot'] }}" name="subtitle[{{ $group['key'] }}][{{ $item['slot'] }}]" value="{{ old('subtitle.'.$group['key'].'.'.$item['slot'], $item['subtitle']) }}" maxlength="120" placeholder="{{ $defaults['subtitle'] }}" data-field="subtitle" @if($errors->has('subtitle.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>
-                @error('subtitle.'.$group['key'].'.'.$item['slot'])
-                  <p class="home-field-error">{{ $message }}</p>
-                @enderror
-              </div>
-            @endif
-            <div class="home-field">
-              <div class="home-field-label">
-                <label for="body-{{ $group['key'] }}-{{ $item['slot'] }}">Paragraph</label>
-                <span>Under the heading</span>
-              </div>
-              <textarea class="home-input{{ $errors->has('body.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="body-{{ $group['key'] }}-{{ $item['slot'] }}" name="body[{{ $group['key'] }}][{{ $item['slot'] }}]" rows="4" maxlength="500" placeholder="{{ $defaults['text'] }}" data-field="body" @if($errors->has('body.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>{{ old('body.'.$group['key'].'.'.$item['slot'], $item['text']) }}</textarea>
-              @error('body.'.$group['key'].'.'.$item['slot'])
-                <p class="home-field-error">{{ $message }}</p>
-              @enderror
-            </div>
-            <div class="home-field">
-              <div class="home-field-label">
-                <label for="button-{{ $group['key'] }}-{{ $item['slot'] }}">Button</label>
-                <span>Label on the slide</span>
-              </div>
-              <input class="home-input{{ $errors->has('button_label.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="button-{{ $group['key'] }}-{{ $item['slot'] }}" name="button_label[{{ $group['key'] }}][{{ $item['slot'] }}]" value="{{ old('button_label.'.$group['key'].'.'.$item['slot'], $item['label']) }}" maxlength="80" placeholder="{{ $defaults['label'] }}" data-field="button_label" @if($errors->has('button_label.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>
-              @error('button_label.'.$group['key'].'.'.$item['slot'])
-                <p class="home-field-error">{{ $message }}</p>
-              @enderror
-            </div>
-            <div class="home-field">
-              <div class="home-field-label">
-                <label for="link-{{ $group['key'] }}-{{ $item['slot'] }}">Page</label>
-                <span>Must already exist</span>
-              </div>
-              <input class="home-input{{ $errors->has('link.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="link-{{ $group['key'] }}-{{ $item['slot'] }}" name="link[{{ $group['key'] }}][{{ $item['slot'] }}]" value="{{ old('link.'.$group['key'].'.'.$item['slot'], $item['url']) }}" maxlength="200" placeholder="{{ $defaults['url'] }}" data-field="link" @if($errors->has('link.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>
-              @error('link.'.$group['key'].'.'.$item['slot'])
-                <p class="home-field-error">{{ $message }}</p>
-              @enderror
-            </div>
-            <div class="home-field">
-              <div class="home-field-label">
-                <label for="alt-{{ $group['key'] }}-{{ $item['slot'] }}">Description</label>
-                <span>Alternative text</span>
-              </div>
-              <input class="home-input{{ $errors->has('alt.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="alt-{{ $group['key'] }}-{{ $item['slot'] }}" name="alt[{{ $group['key'] }}][{{ $item['slot'] }}]" value="{{ old('alt.'.$group['key'].'.'.$item['slot'], $item['alt']) }}" maxlength="180" placeholder="{{ $defaults['alt'] }}" data-field="alt" @if($errors->has('alt.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>
-              @error('alt.'.$group['key'].'.'.$item['slot'])
-                <p class="home-field-error">{{ $message }}</p>
-              @enderror
-            </div>
-            <p class="home-editor-note">The photograph stays on Images. Leave a field blank to keep the wording already on the home page.</p>
+        <div class="home-slide-fields{{ $slot === $activeSlot ? ' is-active' : '' }}" data-slide="{{ $slot }}">
+          <div class="home-editor-tabpanel{{ $activeTab === 'content' ? ' is-active' : '' }}" data-tab="content" id="home-{{ $slot }}-content" role="tabpanel" aria-labelledby="home-editor-tab-content">
+            @foreach($fields as $name => [$label, $max, $saved, $original, $rows, $help])
+              <x-admin.input :label="$label" :name="$name.'['.$group['key'].']['.$slot.']'" :id="($name === 'button_label' ? 'button' : $name).'-'.$group['key'].'-'.$slot" :value="$saved" :rows="$rows" :help="$help" :maxlength="$max" :placeholder="$original" :data-field="$name" />
+            @endforeach
           </div>
-
-          <div class="home-editor-tabpanel{{ $activeTab === 'image' ? ' is-active' : '' }}" data-tab="image" id="home-{{ $item['slot'] }}-image" role="tabpanel" aria-labelledby="home-editor-tab-image">
-            <div class="home-photo">
-              <div class="home-photo-frame">
-                @if($frameSrc !== '')
-                  <img src="{{ $frameSrc }}" alt="{{ $frameAlt }}" data-photo-preview>
-                @else
-                  <img alt="" data-photo-preview hidden>
-                @endif
-                <p class="home-photo-missing" data-photo-missing @if($frameSrc !== '') hidden @endif>No photograph yet</p>
-              </div>
-              <p class="home-photo-caption" data-photo-caption>{{ $frameState }}</p>
-              <div class="home-file">
-                <label class="home-file-btn" for="photo-{{ $group['key'] }}-{{ $item['slot'] }}">Replace photograph</label>
-                <input class="home-file-input{{ $errors->has('photo.'.$group['key'].'.'.$item['slot']) ? ' is-invalid' : '' }}" id="photo-{{ $group['key'] }}-{{ $item['slot'] }}" name="photo[{{ $group['key'] }}][{{ $item['slot'] }}]" type="file" accept="image/jpeg,image/png,image/webp" data-field="photo" aria-describedby="photo-{{ $group['key'] }}-{{ $item['slot'] }}-error" @if($errors->has('photo.'.$group['key'].'.'.$item['slot'])) aria-invalid="true" @endif>
-              </div>
-              <p class="home-help">JPG, PNG, or WebP. Maximum 5 MB.</p>
-              <p class="home-file-name" data-file-name hidden></p>
-              <button class="home-text-btn" type="button" data-clear-photo hidden>Remove selected photograph</button>
-              <p class="home-field-error" id="photo-{{ $group['key'] }}-{{ $item['slot'] }}-error" data-file-error @unless($errors->has('photo.'.$group['key'].'.'.$item['slot'])) hidden @endunless>@error('photo.'.$group['key'].'.'.$item['slot']){{ $message }}@enderror</p>
-              @if($item['custom'])
-                <label class="home-check">
-                  <input type="checkbox" name="restore[{{ $group['key'] }}][{{ $item['slot'] }}]" value="1" data-field="restore" @checked(old('restore.'.$group['key'].'.'.$item['slot']))>
-                  Use the original photograph
-                </label>
-              @endif
-            </div>
+          <div class="home-editor-tabpanel{{ $activeTab === 'image' ? ' is-active' : '' }}" data-tab="image" id="home-{{ $slot }}-image" role="tabpanel" aria-labelledby="home-editor-tab-image">
+            @include('admin.home.photo', [
+                'section' => $group['key'],
+                'source' => $useOriginal ? $fallbackImage : ($currentImage !== '' ? $currentImage : $fallbackImage),
+                'alt' => $display($slot, 'alt', $item['alt'], $defaults['alt']),
+                'state' => $useOriginal || ! $item['custom'] ? 'Original photo' : 'Your photo',
+                'note' => 'The original photo is kept.',
+                'custom' => $item['custom'],
+                'restoring' => $useOriginal,
+            ])
           </div>
         </div>
       @endforeach
     </section>
 
-    <section class="home-column home-preview" aria-labelledby="home-preview-title">
-      <div class="home-column-head home-preview-head">
-        <h3 id="home-preview-title">Live homepage preview</h3>
-        <div class="home-preview-tools">
-          <button class="home-btn home-btn-quiet" type="button" data-preview-sizes>
-            <i class="bi bi-aspect-ratio" aria-hidden="true"></i>
-            Preview sizes
-          </button>
-          <div class="home-mode" role="group" aria-label="Preview size">
-            <button type="button" data-preview-mode="desktop" aria-pressed="true"><i class="bi bi-display" aria-hidden="true"></i> Desktop</button>
-            <button type="button" data-preview-mode="mobile" aria-pressed="false"><i class="bi bi-phone" aria-hidden="true"></i> Mobile</button>
-          </div>
-        </div>
+    <section class="ap-card home-preview" aria-labelledby="home-preview-title">
+      <div class="ap-card-head">
+        <h2 id="home-preview-title">Live homepage preview</h2>
+        <button class="ap-btn is-small" type="button" data-preview-sizes><i class="bi bi-aspect-ratio" aria-hidden="true"></i> Compare sizes</button>
       </div>
-      <div class="home-preview-frame" data-preview-frame>
-        <div class="home-preview-chrome">
-          <span class="home-preview-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="home-preview-url">{{ $previewHost }}</span>
-        </div>
-        <div class="home-preview-nav" aria-hidden="true">
-          <strong>Royal Indian Stones</strong>
-          <span>Home</span>
-          <span>Our Stones</span>
-          <span>Blog</span>
-          <span>Contact</span>
-        </div>
-        <div class="home-preview-hero">
-          @if($previewSrc !== '')
-            <img data-preview="image" src="{{ $previewSrc }}" alt="{{ $previewAlt }}">
-          @else
-            <img data-preview="image" alt="" hidden>
-          @endif
-          <div class="home-preview-shade"></div>
-          <div class="home-preview-copy">
-            <p data-preview="eyebrow">{{ $previewEyebrow }}</p>
-            <h4 data-preview="title">{{ $previewTitle }}@if($previewSubtitle !== '')<br>{{ $previewSubtitle }}@endif</h4>
-            <p data-preview="body">{{ $previewBody }}</p>
-            <div class="home-preview-actions">
-              <span class="home-preview-cta"><span data-preview="button">{{ $previewButton }}</span> <span aria-hidden="true">↗</span></span>
+      <div class="ap-card-body ap-form">
+        <x-admin.device-switch desktop='data-preview-mode="desktop"' mobile='data-preview-mode="mobile"' />
+        <div class="home-preview-frame" data-preview-frame>
+          <div class="home-preview-hero">
+            @if($previewSrc !== '')
+              <img data-preview="image" src="{{ $previewSrc }}" alt="{{ $previewAlt }}">
+            @else
+              <img data-preview="image" alt="" hidden>
+            @endif
+            <div class="home-preview-shade"></div>
+            <div class="home-preview-copy">
+              <p data-preview="eyebrow">{{ $previewEyebrow }}</p>
+              <h3 data-preview="title">{{ $previewTitle }}@if($previewSubtitle !== '')<br>{{ $previewSubtitle }}@endif</h3>
+              <p data-preview="body">{{ $previewBody }}</p>
+              <span class="home-preview-cta" data-preview="button">{{ $previewButton }}</span>
             </div>
           </div>
         </div>
-      </div>
-      <div class="home-preview-controls">
-        <button type="button" data-preview-prev aria-label="Previous slide">
-          <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        <div class="home-preview-controls">
+          <button class="ap-icon-btn" type="button" data-preview-prev aria-label="Previous slide"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
           <span data-preview-count>{{ $countLabel }}</span>
-        </button>
-        <div class="home-pips" data-preview-dots></div>
-        <button type="button" data-preview-next>
-          Next slide
-          <i class="bi bi-chevron-right" aria-hidden="true"></i>
-        </button>
+          <button class="ap-icon-btn" type="button" data-preview-next aria-label="Next slide"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <p class="ap-help">The button opens <strong data-preview="link">{{ $previewLink }}</strong>. Visitors see your changes after you save.</p>
       </div>
-      <p class="home-preview-destination">Page <span data-preview="link">{{ $previewLink }}</span></p>
-      <p class="home-preview-note">Changes in the form appear in the preview before you save. Preview does not publish to the live website.</p>
     </section>
   </div>
-  <dialog class="home-size-dialog" id="home-preview-sizes" data-preview-sizes-dialog aria-labelledby="home-preview-sizes-title">
-    <div class="home-size-head">
-      <h3 id="home-preview-sizes-title">Preview sizes</h3>
-      <button class="home-drawer-close" type="button" data-preview-sizes-close aria-label="Close preview">
-        <i class="bi bi-x-lg" aria-hidden="true"></i>
-      </button>
+
+  @include('admin.home.save', ['label' => $group['save']])
+
+  <dialog class="ap-dialog is-wide" id="home-preview-sizes" data-preview-sizes-dialog aria-labelledby="home-preview-sizes-title">
+    <div class="ap-dialog-bar">
+      <h2 id="home-preview-sizes-title">Computer and phone</h2>
+      <button class="ap-icon-btn" type="button" data-preview-sizes-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
     </div>
-    <div class="home-size-grid">
+    <div class="ap-dialog-scroll home-sizes">
       <section>
-        <p>Desktop</p>
-        <div class="home-size-desktop" data-size-slot="desktop"></div>
+        <h3>Computer</h3>
+        <div data-size-slot="desktop"></div>
       </section>
       <section>
-        <p>Mobile</p>
-        <div class="home-size-mobile" data-size-slot="mobile"></div>
+        <h3>Phone</h3>
+        <div data-size-slot="mobile"></div>
       </section>
     </div>
   </dialog>

@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\OutreachMentionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\OutreachMention;
+use App\Support\AdminList;
 use App\Support\OutreachPageAddress;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,12 +15,31 @@ use Illuminate\View\View;
 
 class OutreachMentionController extends Controller
 {
-    public function index(Request $request): View
+    private const SORTS = ['-changed', 'changed', 'name', '-name'];
+
+    private const FILTERS = ['status'];
+
+    public function index(Request $request): View|RedirectResponse
     {
-        return view('admin.outreach.mentions', [
-            'mentions' => OutreachMention::query()->latest('updated_at')->get(),
+        $list = AdminList::from($request, self::SORTS, self::FILTERS);
+        $status = OutreachMentionStatus::tryFrom($request->string('status')->toString());
+
+        $matches = OutreachMention::query()
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['publication', 'contact_name', 'offered_url', 'published_url', 'note'], $list->search));
+        $counts = (clone $matches)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->all();
+
+        $mentions = $list->paginate($matches
+            ->when($status, fn (Builder $query) => $query->where('status', $status))
+            ->orderBy($list->sortKey() === 'name' ? 'publication' : 'updated_at', $list->direction())
+            ->orderBy('id', $list->direction()));
+
+        return $list->lastPageRedirect($mentions) ?? view('admin.outreach.mentions', [
+            'mentions' => $mentions,
+            'list' => $list,
+            'status' => $status?->value ?? '',
+            'counts' => ['' => array_sum($counts), ...$counts],
             'editing' => $this->editing($request),
-            'statuses' => OutreachMentionStatus::cases(),
+            'statuses' => collect(OutreachMentionStatus::cases())->mapWithKeys(fn (OutreachMentionStatus $case): array => [$case->value => $case->label()])->all(),
         ]);
     }
 
@@ -26,21 +47,26 @@ class OutreachMentionController extends Controller
     {
         OutreachMention::query()->create($this->validated($request));
 
-        return redirect()->route('admin.outreach.mentions.index')->with('status', 'Mention saved.');
+        return $this->backToList($request)->with('status', 'Mention saved.');
     }
 
     public function update(Request $request, OutreachMention $mention): RedirectResponse
     {
         $mention->update($this->validated($request));
 
-        return redirect()->route('admin.outreach.mentions.index')->with('status', 'Mention updated.');
+        return $this->backToList($request)->with('status', 'Mention updated.');
     }
 
-    public function destroy(OutreachMention $mention): RedirectResponse
+    public function destroy(Request $request, OutreachMention $mention): RedirectResponse
     {
         $mention->delete();
 
-        return redirect()->route('admin.outreach.mentions.index')->with('status', 'Mention deleted.');
+        return $this->backToList($request)->with('status', 'Mention deleted.');
+    }
+
+    private function backToList(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.outreach.mentions.index', AdminList::from($request, self::SORTS, self::FILTERS)->parameters);
     }
 
     private function editing(Request $request): ?OutreachMention

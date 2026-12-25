@@ -21,9 +21,13 @@
   var errors = data.errors && typeof data.errors === 'object' && !Array.isArray(data.errors) ? data.errors : {};
   var objectUrls = {};
   var submitting = false;
+  var leaveOthers = null;
   var currentSlot = slides[0].slot;
   var currentTab = 'content';
   var currentSection = root.dataset.openSection || 'hero';
+  var plainForms = ['journal', 'enquiry'].map(function (key) {
+    return document.getElementById('home-panel-' + key);
+  }).filter(Boolean);
   var textFields = ['eyebrow', 'title', 'subtitle', 'body', 'button_label', 'link', 'alt'];
   var tabFields = {
     content: ['eyebrow', 'title', 'subtitle', 'body', 'button_label', 'link', 'alt'],
@@ -63,7 +67,6 @@
   var exploreReturnFocus = null;
   var exploreSnapshot = null;
   var exploreObjectUrls = {};
-  var exploreClosing = false;
   var stonesForm = document.getElementById('home-panel-stones');
   var stonesDrawer = stonesForm ? stonesForm.querySelector('[data-stones-drawer]') : null;
   var stonesReturnFocus = null;
@@ -75,7 +78,7 @@
   var stonesQuery = '';
 
   function pad(number) {
-    return String(number).padStart(2, '0');
+    return String(number);
   }
 
   function cssEscape(value) {
@@ -129,13 +132,13 @@
   function stateLabel(slide) {
     var photo = field(slide.slot, 'photo');
     if (photo && photo.files && photo.files.length > 0) {
-      return 'New photograph selected';
+      return 'New photo, not saved yet';
     }
     var restore = field(slide.slot, 'restore');
     if (restore && restore.checked) {
-      return 'Original photograph';
+      return 'Original photo';
     }
-    return slide.custom ? 'Image replaced' : 'Original photograph';
+    return slide.custom ? 'Your photo' : 'Original photo';
   }
 
   function removeSummaryItem(text) {
@@ -172,8 +175,8 @@
   function clearFieldError(input) {
     input.classList.remove('is-invalid');
     input.removeAttribute('aria-invalid');
-    var wrap = input.closest('.home-field') || input.closest('.home-photo');
-    var message = wrap ? wrap.querySelector('.home-field-error') : null;
+    var wrap = input.closest('.ap-field') || input.closest('.home-photo');
+    var message = wrap ? wrap.querySelector('.ap-error') : null;
     if (message && !message.hidden) {
       var text = message.textContent.trim();
       if (text !== '') {
@@ -312,7 +315,7 @@
     }
     var count = root.querySelector('[data-preview-count]');
     if (count) {
-      count.textContent = pad(slide.index + 1) + ' / ' + pad(slides.length);
+      count.textContent = pad(slide.index + 1) + ' of ' + pad(slides.length);
     }
     var sizeDialog = root.querySelector('[data-preview-sizes-dialog]');
     if (sizeDialog && sizeDialog.open) {
@@ -320,7 +323,7 @@
     }
     var heading = root.querySelector('[data-editor-title]');
     if (heading) {
-      heading.textContent = 'Edit slide ' + pad(slide.index + 1);
+      heading.textContent = 'Slide ' + pad(slide.index + 1);
     }
     updatePips();
   }
@@ -379,12 +382,7 @@
     }
     var photo = field(slot, 'photo');
     var chosen = Boolean(photo && photo.files && photo.files.length > 0);
-    var name = panel ? panel.querySelector('[data-file-name]') : null;
     var clear = panel ? panel.querySelector('[data-clear-photo]') : null;
-    if (name) {
-      name.hidden = !chosen;
-      name.textContent = chosen ? photo.files[0].name : '';
-    }
     if (clear) {
       clear.hidden = !chosen;
     }
@@ -568,8 +566,8 @@
   function clearSupplierError(input) {
     input.classList.remove('is-invalid');
     input.removeAttribute('aria-invalid');
-    var wrap = input.closest('.home-field');
-    var message = wrap ? wrap.querySelector('.home-field-error') : null;
+    var wrap = input.closest('.ap-field');
+    var message = wrap ? wrap.querySelector('.ap-error') : null;
     if (message && !message.hidden) {
       var text = message.textContent.trim();
       if (text !== '') {
@@ -581,23 +579,40 @@
     syncSummary();
   }
 
+  function askDiscard(title, discard) {
+    window.adminConfirm(title, 'What you typed here since the last save will be lost.', 'Discard changes').then(function (agreed) {
+      if (agreed) {
+        discard();
+      }
+    });
+  }
+
+  plainForms.forEach(function (form) {
+    form.querySelector('[data-discard]').addEventListener('click', function () {
+      askDiscard('Discard your changes to this section?', function () {
+        form.reset();
+        form.querySelectorAll('[data-field]').forEach(clearFieldError);
+        updateSaveState();
+      });
+    });
+  });
+
   function discardSupplier() {
     if (!isSupplierDirty()) {
       return;
     }
-    if (!window.confirm('Discard unsaved changes to the supplier line?')) {
-      return;
-    }
-    supplierFields.forEach(function (name) {
-      var input = supplierField(name);
-      if (!input) {
-        return;
-      }
-      input.value = supplierData.saved && typeof supplierData.saved[name] === 'string' ? supplierData.saved[name] : '';
-      clearSupplierError(input);
+    askDiscard('Discard your changes to the supplier line?', function () {
+      supplierFields.forEach(function (name) {
+        var input = supplierField(name);
+        if (!input) {
+          return;
+        }
+        input.value = supplierData.saved && typeof supplierData.saved[name] === 'string' ? supplierData.saved[name] : '';
+        clearSupplierError(input);
+      });
+      renderSupplier();
+      updateSaveState();
     });
-    renderSupplier();
-    updateSaveState();
   }
 
   function isFormDirty(form) {
@@ -628,17 +643,13 @@
   }
 
   function setSaveMode(mode) {
-    var node = root.querySelector('[data-save-state]');
-    var icon = root.querySelector('[data-save-icon]');
-    var label = root.querySelector('[data-save-label]');
-    if (!node || !icon || !label) {
-      return;
-    }
-    node.classList.toggle('is-dirty', mode === 'dirty');
-    node.classList.toggle('is-error', mode === 'error');
-    node.classList.toggle('is-saving', mode === 'saving');
-    icon.className = 'bi ' + saveIcons[mode];
-    label.textContent = saveLabels[mode];
+    root.querySelectorAll('[data-save-state]').forEach(function (node) {
+      ['saved', 'dirty', 'error', 'saving'].forEach(function (name) {
+        node.classList.toggle('is-' + name, mode === name);
+      });
+      node.querySelector('[data-save-icon]').className = 'bi ' + saveIcons[mode];
+      node.querySelector('[data-save-label]').textContent = saveLabels[mode];
+    });
   }
 
   function updateSaveState() {
@@ -655,6 +666,13 @@
     if (stonesDiscard) {
       stonesDiscard.disabled = submitting || (!isFormDirty(stonesForm) && !stonesHasFileError());
     }
+    document.querySelectorAll('.home-editor-form').forEach(function (form) {
+      var changed = isFormDirty(form);
+      root.querySelector('[data-section-tab="' + form.dataset.homePanel + '"]')?.toggleAttribute('data-dirty', changed);
+      if (plainForms.indexOf(form) !== -1) {
+        form.querySelector('[data-discard]').disabled = submitting || !changed;
+      }
+    });
     if (submitting) {
       setSaveMode('saving');
       return;
@@ -733,35 +751,34 @@
     if (!isHeroDirty()) {
       return;
     }
-    if (!window.confirm('Discard unsaved changes to the opening slides?')) {
-      return;
-    }
-    slides.forEach(function (slide) {
-      textFields.forEach(function (name) {
-        var input = field(slide.slot, name);
-        if (!input) {
-          return;
+    askDiscard('Discard your changes to the opening slides?', function () {
+      slides.forEach(function (slide) {
+        textFields.forEach(function (name) {
+          var input = field(slide.slot, name);
+          if (!input) {
+            return;
+          }
+          input.value = slide.saved && typeof slide.saved[name] === 'string' ? slide.saved[name] : '';
+          clearFieldError(input);
+        });
+        var photo = field(slide.slot, 'photo');
+        if (photo) {
+          photo.value = '';
+          clearFieldError(photo);
         }
-        input.value = slide.saved && typeof slide.saved[name] === 'string' ? slide.saved[name] : '';
-        clearFieldError(input);
+        var restore = field(slide.slot, 'restore');
+        if (restore) {
+          restore.checked = false;
+        }
+        revoke(slide.slot);
+        showFileError(slidePanel(slide.slot), '');
+        errors[slide.slot] = [];
       });
-      var photo = field(slide.slot, 'photo');
-      if (photo) {
-        photo.value = '';
-        clearFieldError(photo);
-      }
-      var restore = field(slide.slot, 'restore');
-      if (restore) {
-        restore.checked = false;
-      }
-      revoke(slide.slot);
-      showFileError(slidePanel(slide.slot), '');
-      errors[slide.slot] = [];
+      syncSummary();
+      markTabErrors();
+      slides.forEach(function (slide) { renderSlide(slide.slot); });
+      updateSaveState();
     });
-    syncSummary();
-    markTabErrors();
-    slides.forEach(function (slide) { renderSlide(slide.slot); });
-    updateSaveState();
   }
 
   function buildPips() {
@@ -1072,19 +1089,19 @@
   function exploreState(panel) {
     var photo = panel.querySelector('[data-field="photo"]');
     if (photo && photo.files && photo.files.length > 0) {
-      return 'New photograph selected';
+      return 'New photo, not saved yet';
     }
     var restore = panel.querySelector('[data-field="restore"]');
     if (restore && restore.checked) {
-      return 'Catalogue photograph';
+      return 'Catalogue photo';
     }
     if (panel.dataset.custom === '1') {
-      return 'Homepage photograph';
+      return 'Home page photo';
     }
     if (!(panel.dataset.image || panel.dataset.fallback)) {
-      return 'No photograph';
+      return 'No photo';
     }
-    return 'Catalogue photograph';
+    return 'Catalogue photo';
   }
 
   function renderExplore(slot) {
@@ -1137,14 +1154,9 @@
     }
     var photo = panel.querySelector('[data-field="photo"]');
     var chosen = Boolean(photo && photo.files && photo.files.length > 0);
-    var name = panel.querySelector('[data-file-name]');
     var clear = panel.querySelector('[data-clear-photo]');
     var errorNode = panel.querySelector('[data-file-error]');
     var errorOn = Boolean(errorNode && !errorNode.hidden && errorNode.textContent.trim() !== '');
-    if (name) {
-      name.hidden = !chosen;
-      name.textContent = chosen ? photo.files[0].name : '';
-    }
     if (clear) {
       clear.hidden = !chosen && !errorOn;
       clear.textContent = chosen ? 'Remove selected photograph' : 'Dismiss';
@@ -1235,7 +1247,7 @@
   }
 
   function parkExploreDrawer(restoreFocus) {
-    if (!exploreForm || !exploreDrawer || !exploreDrawer.open) {
+    if (!exploreForm || !exploreDrawer || !exploreForm.dataset.activeSlot) {
       return;
     }
     var mount = exploreForm.querySelector('[data-drawer-mount]');
@@ -1251,9 +1263,7 @@
     var focus = restoreFocus ? exploreReturnFocus : null;
     exploreForm.dataset.activeSlot = '';
     exploreSnapshot = null;
-    exploreClosing = true;
     exploreDrawer.close();
-    exploreClosing = false;
     releaseCleanExploreCards();
     if (focus) {
       focus.focus();
@@ -1303,11 +1313,13 @@
     if (exploreDrawerDirty()) {
       var panel = exploreFields(slot);
       var name = panel && panel.dataset.name ? panel.dataset.name : 'this category';
-      if (!window.confirm('Discard unsaved changes to ' + name + '?')) {
-        return;
-      }
-      applyExploreSnapshot(slot, exploreSnapshot);
-      renderExplore(slot);
+      askDiscard('Discard your changes to ' + name + '?', function () {
+        applyExploreSnapshot(slot, exploreSnapshot);
+        renderExplore(slot);
+        parkExploreDrawer(true);
+        updateSaveState();
+      });
+      return;
     }
     parkExploreDrawer(true);
     updateSaveState();
@@ -1317,34 +1329,33 @@
     if (!exploreForm || (!isFormDirty(exploreForm) && !exploreHasFileError())) {
       return;
     }
-    if (!window.confirm('Discard unsaved changes to the collection?')) {
-      return;
-    }
-    exploreForm.querySelectorAll('input, textarea').forEach(function (input) {
-      if (input.type === 'hidden' || input.name === '_token' || input.name === '_method') {
-        return;
-      }
-      if (input.type === 'file') {
-        input.value = '';
-      } else if (input.type === 'checkbox' || input.type === 'radio') {
-        input.checked = input.defaultChecked;
-      } else {
-        input.value = input.defaultValue;
-      }
-      clearFieldError(input);
+    askDiscard('Discard your changes to the collection?', function () {
+      exploreForm.querySelectorAll('input, textarea').forEach(function (input) {
+        if (input.type === 'hidden' || input.name === '_token' || input.name === '_method') {
+          return;
+        }
+        if (input.type === 'file') {
+          input.value = '';
+        } else if (input.type === 'checkbox' || input.type === 'radio') {
+          input.checked = input.defaultChecked;
+        } else {
+          input.value = input.defaultValue;
+        }
+        clearFieldError(input);
+      });
+      Object.keys(exploreObjectUrls).forEach(revokeExplore);
+      exploreForm.querySelectorAll('[data-explore-slot]').forEach(function (panel) {
+        showFileError(panel, '');
+      });
+      exploreForm.querySelectorAll('[data-explore-slot]').forEach(function (panel) {
+        panel.dataset.mustSubmit = '0';
+      });
+      exploreSnapshot = null;
+      parkExploreDrawer(false);
+      releaseCleanExploreCards();
+      renderAllExplore();
+      updateSaveState();
     });
-    Object.keys(exploreObjectUrls).forEach(revokeExplore);
-    exploreForm.querySelectorAll('[data-explore-slot]').forEach(function (panel) {
-      showFileError(panel, '');
-    });
-    exploreForm.querySelectorAll('[data-explore-slot]').forEach(function (panel) {
-      panel.dataset.mustSubmit = '0';
-    });
-    exploreSnapshot = null;
-    parkExploreDrawer(false);
-    releaseCleanExploreCards();
-    renderAllExplore();
-    updateSaveState();
   }
 
   function onExplorePhoto(input) {
@@ -1464,6 +1475,12 @@
         onExploreRestore(target);
       }
     });
+    exploreDrawer.addEventListener('close', function () {
+      if (exploreForm.dataset.activeSlot) {
+        parkExploreDrawer(true);
+        updateSaveState();
+      }
+    });
     exploreDrawer.addEventListener('cancel', function (event) {
       event.preventDefault();
       requestCloseExploreDrawer();
@@ -1541,19 +1558,19 @@
   function stoneState(panel) {
     var photo = panel.querySelector('[data-field="photo"]');
     if (photo && photo.files && photo.files.length > 0) {
-      return 'New photograph selected';
+      return 'New photo, not saved yet';
     }
     var restore = panel.querySelector('[data-field="restore"]');
     if (restore && restore.checked) {
-      return 'Original photograph';
+      return 'Original photo';
     }
     if (panel.dataset.custom === '1') {
-      return 'Homepage photograph';
+      return 'Home page photo';
     }
     if (!(panel.dataset.image || panel.dataset.fallback)) {
-      return 'No photograph';
+      return 'No photo';
     }
-    return 'Original photograph';
+    return 'Original photo';
   }
 
   function renderStone(slot) {
@@ -1615,14 +1632,9 @@
     }
     var photo = panel.querySelector('[data-field="photo"]');
     var chosen = Boolean(photo && photo.files && photo.files.length > 0);
-    var fileName = panel.querySelector('[data-file-name]');
     var clear = panel.querySelector('[data-clear-photo]');
     var errorNode = panel.querySelector('[data-file-error]');
     var errorOn = Boolean(errorNode && !errorNode.hidden && errorNode.textContent.trim() !== '');
-    if (fileName) {
-      fileName.hidden = !chosen;
-      fileName.textContent = chosen ? photo.files[0].name : '';
-    }
     if (clear) {
       clear.hidden = !chosen && !errorOn;
       clear.textContent = chosen ? 'Remove selected photograph' : 'Dismiss';
@@ -1925,10 +1937,13 @@
       var panel = stonesFields(slot);
       var nameInput = panel ? panel.querySelector('[data-field="title"]') : null;
       var name = nameInput && nameInput.value.trim() !== '' ? nameInput.value.trim() : 'this card';
-      if (!window.confirm('Discard unsaved changes to ' + name + '?')) {
-        return;
-      }
-      applyStoneSnapshot(slot);
+      askDiscard('Discard your changes to ' + name + '?', function () {
+        applyStoneSnapshot(slot);
+        parkStoneDrawer(stonesReturnFocus);
+        stoneSnapshot = null;
+        updateSaveState();
+      });
+      return;
     }
     parkStoneDrawer(stonesReturnFocus);
     stoneSnapshot = null;
@@ -1936,7 +1951,7 @@
   }
 
   function parkStoneDrawer(restoreFocus) {
-    if (!stonesForm || !stonesDrawer || !stonesDrawer.open) {
+    if (!stonesForm || !stonesDrawer || !stonesForm.dataset.activeSlot) {
       return;
     }
     var mount = stonesForm.querySelector('[data-stone-mount]');
@@ -1961,31 +1976,30 @@
     if (!stonesForm || (!isFormDirty(stonesForm) && !stonesHasFileError())) {
       return;
     }
-    if (!window.confirm('Discard unsaved changes to Natural Indian Stones?')) {
-      return;
-    }
-    stonesForm.querySelectorAll('input, textarea').forEach(function (input) {
-      if (input.type === 'hidden' || input.name === '_token' || input.name === '_method') {
-        return;
-      }
-      if (input.type === 'file') {
-        input.value = '';
-      } else if (input.type === 'checkbox' || input.type === 'radio') {
-        input.checked = input.defaultChecked;
-      } else {
-        input.value = input.defaultValue;
-      }
-      clearFieldError(input);
+    askDiscard('Discard your changes to Natural Indian Stones?', function () {
+      stonesForm.querySelectorAll('input, textarea').forEach(function (input) {
+        if (input.type === 'hidden' || input.name === '_token' || input.name === '_method') {
+          return;
+        }
+        if (input.type === 'file') {
+          input.value = '';
+        } else if (input.type === 'checkbox' || input.type === 'radio') {
+          input.checked = input.defaultChecked;
+        } else {
+          input.value = input.defaultValue;
+        }
+        clearFieldError(input);
+      });
+      Object.keys(stonesObjectUrls).forEach(revokeStone);
+      stonesForm.querySelectorAll('[data-stone-slot]').forEach(function (panel) {
+        showFileError(panel, '');
+        panel.dataset.mustSubmit = '0';
+      });
+      renderAllStones();
+      applyStoneFilter();
+      releaseCleanStoneCards();
+      updateSaveState();
     });
-    Object.keys(stonesObjectUrls).forEach(revokeStone);
-    stonesForm.querySelectorAll('[data-stone-slot]').forEach(function (panel) {
-      showFileError(panel, '');
-      panel.dataset.mustSubmit = '0';
-    });
-    renderAllStones();
-    applyStoneFilter();
-    releaseCleanStoneCards();
-    updateSaveState();
   }
 
   function onStonePhoto(input) {
@@ -2060,12 +2074,6 @@
       }
       var edit = event.target.closest('[data-stone-edit]');
       if (edit) {
-        if (stonesDrawer && stonesDrawer.open && stonesForm.dataset.activeSlot && stonesForm.dataset.activeSlot !== edit.dataset.stoneEdit && stoneDrawerDirty()) {
-          if (!window.confirm('Discard unsaved changes to this card?')) {
-            return;
-          }
-          applyStoneSnapshot(stonesForm.dataset.activeSlot);
-        }
         stonesReturnFocus = edit;
         selectStone(edit.dataset.stoneEdit);
         return;
@@ -2136,6 +2144,12 @@
       stonesDiscard.addEventListener('click', discardStones);
     }
     if (stonesDrawer) {
+      stonesDrawer.addEventListener('close', function () {
+        if (stonesForm.dataset.activeSlot) {
+          parkStoneDrawer(stonesReturnFocus);
+          updateSaveState();
+        }
+      });
       stonesDrawer.addEventListener('cancel', function (event) {
         event.preventDefault();
         requestCloseStoneDrawer();
@@ -2191,7 +2205,7 @@
       var othersDirty = Array.prototype.some.call(document.querySelectorAll('.home-editor-form'), function (other) {
         return other !== form && isFormDirty(other);
       });
-      if (othersDirty && !window.confirm('Another section still has unsaved changes. Save this section and leave those changes behind?')) {
+      if (othersDirty && leaveOthers !== form) {
         event.preventDefault();
         if (form === exploreForm) {
           restoreExploreEditing();
@@ -2199,15 +2213,16 @@
         if (form === stonesForm) {
           restoreStonesEditing();
         }
+        var submitter = event.submitter;
+        window.adminConfirm('Another tab has changes you have not saved', 'Only this tab will be saved. The changes in the other tabs will be lost.', 'Save this tab only').then(function (agreed) {
+          if (agreed) {
+            leaveOthers = form;
+            form.requestSubmit(submitter || undefined);
+          }
+        });
         return;
       }
       submitting = true;
-      form.setAttribute('aria-busy', 'true');
-      var button = event.submitter || form.querySelector('[type="submit"]');
-      if (button) {
-        button.disabled = true;
-        button.textContent = 'Saving…';
-      }
       updateSaveState();
     });
   });
