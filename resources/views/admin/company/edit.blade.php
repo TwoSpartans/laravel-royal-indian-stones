@@ -28,17 +28,12 @@
     @csrf
     @method('PUT')
     @foreach($sections as $heading => $fields)
-      <section class="ap-card" aria-labelledby="section-{{ $loop->index }}">
-        <div class="ap-card-head"><h2 id="section-{{ $loop->index }}">{{ $heading }}</h2></div>
-        <div class="ap-card-body ap-form">
-          @foreach($fields as $name => [$label, $type, $help])
-            <x-admin.field :label="$label" :name="$name" :id="$name" :help="$help">
-              <input class="ap-input" id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" value="{{ old($name, $settings->{$name}) }}" maxlength="{{ ['phone' => 40, 'map_url' => 500][$name] ?? 255 }}" @required(! in_array($name, $optional, true)) aria-describedby="{{ $help ? $name.'-help' : '' }} @error($name) {{ $name }}-error @enderror" @error($name) aria-invalid="true" @enderror>
-            </x-admin.field>
-          @endforeach
-        </div>
-      </section>
+      <x-admin.section :title="$heading">
+        @foreach($fields as $name => [$label, $type, $help])
+          <x-admin.input :label="$label" :name="$name" :type="$type" :help="$help" :value="$settings->{$name}" :maxlength="['phone' => 40, 'map_url' => 500][$name] ?? 255" :required="! in_array($name, $optional, true)" />
+        @endforeach
+      </x-admin.section>
     @endforeach
-    <div><button class="ap-btn ap-btn-primary" type="submit">Save details</button></div>
+    <x-admin.form-actions label="Save details" />
   </form>
 </x-admin.layout>
