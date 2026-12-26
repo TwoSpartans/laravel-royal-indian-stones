@@ -176,7 +176,7 @@ Route::get('/newsletter/unsubscribe', [NewsletterUnsubscribeController::class, '
 Route::post('/newsletter/unsubscribe', [NewsletterUnsubscribeController::class, 'destroy'])->name('newsletter.unsubscribe.store');
 Route::get('/samples/products/{slug}', [SampleProductController::class, 'show'])->name('samples.products.show');
 Route::get('/samples', [SamplePageController::class, 'index'])->name('samples.index');
-Route::redirect('/samples/cart', '/samples');
+Route::get('/samples/cart', fn () => redirect()->route('samples.index'));
 Route::redirect('/samples/checkout', '/samples/details');
 Route::get('/samples/cart/summary', [SampleCartController::class, 'summary'])->name('samples.cart.summary');
 Route::post('/samples/cart', [SampleCartController::class, 'store'])->middleware('throttle:samples-cart')->name('samples.cart.store');

@@ -21,6 +21,7 @@ use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -47,6 +48,20 @@ class SampleJourneyTest extends TestCase
             ->assertJsonPath('quote.total', 330);
 
         $this->assertDatabaseCount('sample_cart_items', 3);
+    }
+
+    /**
+     * The live site caches its routes. There the first matching route wins, not the last one.
+     */
+    public function test_samples_are_added_when_the_routes_are_cached(): void
+    {
+        $product = $this->sandstone();
+        Route::setCompiledRoutes(Route::getRoutes()->compile());
+
+        $this->add($product, 'Honed')->assertJsonPath('quote.item_count', 1);
+
+        $this->assertDatabaseCount('sample_cart_items', 1);
+        $this->get('/samples/cart')->assertRedirect('/samples');
     }
 
     public function test_nothing_is_added_when_one_line_is_wrong(): void
