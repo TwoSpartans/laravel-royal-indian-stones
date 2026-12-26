@@ -15,6 +15,7 @@ use App\Services\SampleConfiguration;
 use App\Support\ArticleReadingLists;
 use App\Support\CategoryListing;
 use App\Support\LaterPages;
+use App\Support\StoneComparison;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -86,10 +87,15 @@ class SiteController extends Controller
 
             $products = $category->products()->published()->with(['images', 'specs'])->orderBy('name')->get();
             $group = $request->query('group');
+            $listing = $listings->present($category, $products, is_string($group) ? $group : null);
 
             return view('category', [
                 'category' => $category,
-                'listing' => $listings->present($category, $products, is_string($group) ? $group : null),
+                'introduction' => $category->introductionParagraphs($products->count()),
+                'listing' => $listing,
+                'comparison' => $category->show_comparison && $listing['count'] > 1
+                    ? app(StoneComparison::class)->present(collect($listing['groups'])->flatMap(fn (array $group): Collection => $group['products']))
+                    : null,
                 'active' => $category->slug === 'stone-articles' ? 'articles' : 'products',
                 'title' => $category->name.' | Royal Indian Stones',
                 'description' => $category->searchDescription(),
