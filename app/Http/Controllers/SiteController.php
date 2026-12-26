@@ -6,12 +6,13 @@ use App\Models\Category;
 use App\Models\Faq;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\PostRedirect;
 use App\Models\Product;
 use App\Models\Project;
 use App\Services\BlogStudio\StudioDocumentService;
 use App\Services\JournalIndex;
+use App\Services\JournalStory;
 use App\Services\SampleConfiguration;
-use App\Support\ArticleReadingLists;
 use App\Support\CategoryListing;
 use App\Support\LaterPages;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,7 +38,7 @@ class SiteController extends Controller
         'inquiries',
     ];
 
-    public function show(Request $request, string $slug, CategoryListing $listings, SampleConfiguration $samples): View|RedirectResponse
+    public function show(Request $request, string $slug, CategoryListing $listings, SampleConfiguration $samples, JournalStory $stories): View|RedirectResponse
     {
         foreach (self::RESERVED_SLUGS as $canonical) {
             if ($slug !== $canonical && strcasecmp($slug, $canonical) === 0) {
@@ -143,7 +144,7 @@ class SiteController extends Controller
         }
 
         if ($slug === 'blog') {
-            return app(JournalIndex::class)->respond(request());
+            return app(JournalIndex::class)->respond($request);
         }
 
         if ($slug === 'aboutus') {
@@ -173,7 +174,7 @@ class SiteController extends Controller
         app(StudioDocumentService::class)->publishDue();
 
         $post = $this->findBySlug(
-            Post::query()->published()->with(['postCategory', 'comments' => fn ($query) => $query->where('approved', true)->latest()]),
+            Post::query()->published()->with(['postCategory', 'author', 'comments' => fn ($query) => $query->where('approved', true)->latest()]),
             $slug,
         );
         if ($post instanceof Post) {
@@ -184,20 +185,12 @@ class SiteController extends Controller
             Post::query()->whereKey($post->id)->increment('view_count');
             $post->view_count = (int) $post->view_count + 1;
 
-            $lists = ArticleReadingLists::forArticle($post);
+            return $stories->page($post);
+        }
 
-            return view('post', [
-                'post' => $post,
-                'related' => $lists['related'],
-                'recent' => $lists['recent'],
-                'preview' => false,
-                'active' => 'blog',
-                'ogType' => 'article',
-                'title' => ($post->meta_title ?: $post->title).' | Royal Indian Stones',
-                'description' => $post->meta_description ?: $post->summary,
-                'shareImage' => $post->image ? asset($post->image) : null,
-                'articleSchema' => $this->articleSchema($post),
-            ]);
+        $moved = PostRedirect::storyFor($slug);
+        if ($moved instanceof Post) {
+            return redirect('/'.$moved->slug, 301);
         }
 
         $placeholder = LaterPages::PAGES[$slug] ?? null;
@@ -322,40 +315,6 @@ class SiteController extends Controller
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
             'itemListElement' => $crumbs,
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function articleSchema(Post $post): array
-    {
-        $posting = array_filter([
-            '@type' => 'BlogPosting',
-            'headline' => $post->meta_title ?: $post->title,
-            'datePublished' => $post->published_on?->toDateString(),
-            'dateModified' => $post->updated_at?->toDateString(),
-            'description' => $post->meta_description ?: $post->summary,
-            'image' => $post->image ? asset($post->image) : null,
-            'mainEntityOfPage' => url('/'.$post->slug),
-            'timeRequired' => 'PT'.$post->readingMinutes().'M',
-            'author' => ['@type' => 'Organization', 'name' => 'Royal Indian Stones'],
-            'publisher' => ['@type' => 'Organization', 'name' => 'Royal Indian Stones'],
-        ], fn (mixed $value): bool => $value !== null && $value !== '');
-
-        return [
-            '@context' => 'https://schema.org',
-            '@graph' => [
-                [
-                    '@type' => 'BreadcrumbList',
-                    'itemListElement' => [
-                        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
-                        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blog', 'item' => url('/blog')],
-                        ['@type' => 'ListItem', 'position' => 3, 'name' => $post->title],
-                    ],
-                ],
-                $posting,
-            ],
         ];
     }
 }

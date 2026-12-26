@@ -39,11 +39,12 @@ class AdminNavigation
             ]],
             ['title' => 'Website', 'items' => [
                 ['label' => 'Home page', 'route' => 'admin.home.edit', 'icon' => 'house', 'active' => ['admin.home.*']],
-                ['label' => 'Journal page', 'route' => 'admin.journal.edit', 'icon' => 'newspaper', 'active' => ['admin.journal.*']],
+                ['label' => 'Blog page', 'route' => 'admin.journal.edit', 'icon' => 'newspaper', 'active' => ['admin.journal.*']],
             ]],
             ['title' => 'Blog', 'items' => [
                 ['label' => 'Articles', 'route' => 'admin.posts.index', 'icon' => 'journal-text', 'active' => ['admin.posts.*']],
-                ['label' => 'Blog categories', 'route' => 'admin.post-categories.index', 'icon' => 'tags', 'active' => ['admin.post-categories.*']],
+                ['label' => 'Blog topics', 'route' => 'admin.post-categories.index', 'icon' => 'tags', 'active' => ['admin.post-categories.*']],
+                ['label' => 'Blog authors', 'route' => 'admin.post-authors.index', 'icon' => 'person', 'active' => ['admin.post-authors.*']],
                 ['label' => 'Comments', 'route' => 'admin.comments.index', 'icon' => 'chat-left-text', 'active' => ['admin.comments.*'], 'count' => 'comments'],
             ]],
             ['title' => 'Marketing', 'items' => [

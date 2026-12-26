@@ -3,167 +3,213 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SaveJournalPageRequest;
 use App\Models\JournalSetting;
 use App\Models\Post;
+use App\Models\PostCategory;
+use App\Models\Product;
 use App\Services\JournalIndex;
-use App\Support\JournalDestination;
 use App\Support\ResponsivePicture;
 use App\Support\ServedUpload;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class JournalSettingController extends Controller
 {
+    private const SEARCH_RESULTS = 24;
+
     public function __construct(private ResponsivePicture $pictures, private ServedUpload $uploads) {}
 
-    public function edit(JournalIndex $journalIndex): View
+    public function edit(): View
     {
-        $journal = JournalSetting::current();
-        $editIds = old('edit_posts', $journal->edit_post_ids ?? []);
-        $draft = clone $journal;
-        $draft->edit_post_ids = is_array($editIds) ? array_values($editIds) : [];
+        $settings = JournalSetting::current();
+        $story = old('maker_story', $settings->maker_post_id);
 
         return view('admin.journal.edit', [
-            'journal' => $journal,
-            'posts' => Post::query()->orderBy('title')->get(['id', 'title', 'is_published']),
-            'preview' => $journalIndex->editorPreview($draft),
+            'settings' => $settings,
+            'standard' => JournalSetting::standard(),
+            'editPosts' => $this->chosenStories(old('edit_posts', $settings->idList('edit_post_ids'))),
+            'makerStory' => $this->chosenStories(array_filter([$story])),
+            'shopProducts' => $this->chosenProducts(old('shop_products', $settings->idList('shop_product_ids'))),
+            'closerTopics' => $this->closerTopics($settings),
+            'hasStories' => Post::query()->published()->exists(),
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(SaveJournalPageRequest $request): JsonResponse|RedirectResponse
     {
-        $data = $request->validate([
-            'eyebrow' => ['required', 'string', 'max:80'],
-            'heading_lead' => ['required', 'string', 'max:80'],
-            'heading_emphasis' => ['required', 'string', 'max:80'],
-            'introduction' => ['required', 'string', 'max:500'],
-            'caption' => ['nullable', 'string', 'max:180'],
-            'cover_image_alt' => ['nullable', 'string', 'max:180'],
-            'edit_kicker' => ['required', 'string', 'max:80'],
-            'edit_heading' => ['required', 'string', 'max:160'],
-            'edit_posts' => ['array', 'max:3'],
-            'edit_posts.*' => ['nullable', 'integer', 'exists:posts,id'],
-            'closer_kicker' => ['required', 'string', 'max:80'],
-            'closer_heading' => ['required', 'string', 'max:160'],
-            'closer_posts' => ['array', 'max:2'],
-            'closer_posts.*' => ['nullable', 'integer', 'exists:posts,id'],
-            'maker_post_id' => ['nullable', 'integer', 'exists:posts,id'],
-            'maker_eyebrow' => ['nullable', 'string', 'max:80'],
-            'maker_heading' => ['nullable', 'string', 'max:160'],
-            'maker_body' => ['nullable', 'string', 'max:500'],
-            'maker_label' => ['nullable', 'string', 'max:40'],
-            'maker_path' => ['nullable', 'string', 'max:200', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (! is_string($value) || trim($value) === '') {
-                    return;
-                }
-                if (! JournalDestination::exists($value)) {
-                    $fail('Choose a page that already exists on the site.');
-                }
-            }],
-            'maker_image_alt' => ['nullable', 'string', 'max:180'],
-            'cover' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'maker_image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'remove_cover' => ['nullable', 'boolean'],
-            'remove_maker_image' => ['nullable', 'boolean'],
-        ]);
-
-        $settings = JournalSetting::current();
-        $previousCover = $settings->cover_image;
-        $previousMaker = $settings->maker_image;
-        $cover = $previousCover;
-        $makerImage = $previousMaker;
-        $uploadedCover = $request->file('cover');
-        if ($uploadedCover instanceof UploadedFile) {
-            $cover = $this->storeUpload($uploadedCover, 'cover');
-        } elseif ($request->boolean('remove_cover')) {
-            $cover = null;
+        $settings = SaveJournalPageRequest::apply(JournalSetting::current(), $request->validated());
+        $replaced = [];
+        foreach (['cover' => 'cover_image', 'maker_photo' => 'maker_image'] as $upload => $column) {
+            $previous = $settings->{$column};
+            $photo = $request->file($upload);
+            if ($photo instanceof UploadedFile) {
+                $settings->{$column} = $this->storePhoto($photo, $upload === 'cover' ? 'cover' : 'people');
+            } elseif ($request->boolean('remove_'.$upload)) {
+                $settings->{$column} = null;
+            }
+            if ($previous !== $settings->{$column}) {
+                $replaced[] = $previous;
+            }
         }
-
-        $uploadedMaker = $request->file('maker_image');
-        if ($uploadedMaker instanceof UploadedFile) {
-            $makerImage = $this->storeUpload($uploadedMaker, 'maker');
-        } elseif ($request->boolean('remove_maker_image')) {
-            $makerImage = null;
-        }
-
-        $path = trim((string) ($data['maker_path'] ?? ''));
-        $settings->fill([
-            'eyebrow' => $data['eyebrow'],
-            'heading_lead' => $data['heading_lead'],
-            'heading_emphasis' => $data['heading_emphasis'],
-            'introduction' => $data['introduction'],
-            'caption' => $data['caption'] ?? null,
-            'cover_image' => $cover,
-            'cover_image_alt' => $data['cover_image_alt'] ?? null,
-            'edit_kicker' => $data['edit_kicker'],
-            'edit_heading' => $data['edit_heading'],
-            'edit_post_ids' => $this->postIds($data['edit_posts'] ?? [], 3),
-            'closer_kicker' => $data['closer_kicker'],
-            'closer_heading' => $data['closer_heading'],
-            'closer_post_ids' => $this->postIds($data['closer_posts'] ?? [], 2),
-            'maker_post_id' => $data['maker_post_id'] ?? null,
-            'maker_eyebrow' => $data['maker_eyebrow'] ?? null,
-            'maker_heading' => $data['maker_heading'] ?? null,
-            'maker_body' => $data['maker_body'] ?? null,
-            'maker_label' => $data['maker_label'] ?? null,
-            'maker_path' => $path === '' ? null : JournalDestination::normalize($path),
-            'maker_image' => $makerImage,
-            'maker_image_alt' => $data['maker_image_alt'] ?? null,
-        ]);
-        $settings->edit_post_ids = $settings->edit_post_ids === [] ? null : $settings->edit_post_ids;
-        $settings->closer_post_ids = $settings->closer_post_ids === [] ? null : $settings->closer_post_ids;
         $settings->save();
+        array_walk($replaced, $this->deleteManaged(...));
 
-        if ($previousCover !== $settings->cover_image) {
-            $this->deleteManaged($previousCover);
-        }
-        if ($previousMaker !== $settings->maker_image) {
-            $this->deleteManaged($previousMaker);
-        }
-
-        return redirect()->route('admin.journal.edit')->with('status', 'Journal page saved.');
-    }
-
-    /**
-     * @return list<int>|null
-     */
-    private function postIds(mixed $ids, int $limit): ?array
-    {
-        if (! is_array($ids)) {
-            return null;
-        }
-
-        $clean = [];
-        foreach ($ids as $id) {
-            $id = (int) $id;
-            if ($id > 0 && ! in_array($id, $clean, true)) {
-                $clean[] = $id;
-            }
-            if (count($clean) >= $limit) {
-                break;
-            }
-        }
-
-        return $clean === [] ? null : $clean;
-    }
-
-    private function storeUpload(UploadedFile $photo, string $name): string
-    {
-        $extension = strtolower((string) ($photo->guessExtension() ?: $photo->getClientOriginalExtension()));
-        if ($extension === 'jpeg') {
-            $extension = 'jpg';
-        }
-        if (! in_array($extension, ['jpg', 'png', 'webp'], true)) {
-            throw ValidationException::withMessages([
-                $name => 'Use a JPG, PNG, or WebP image.',
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Blog page saved.',
+                'photos' => [
+                    'cover' => ['url' => asset($settings->cover_image ?: JournalSetting::COVER_IMAGE), 'own' => filled($settings->cover_image)],
+                    'maker_photo' => ['url' => asset($settings->maker_image ?: JournalSetting::PEOPLE_IMAGE), 'own' => filled($settings->maker_image)],
+                ],
             ]);
         }
 
-        $filename = $name.'-'.Str::lower(Str::random(8)).'.'.$extension;
+        return redirect()->route('admin.journal.edit')->with('status', 'Blog page saved.');
+    }
+
+    /**
+     * The blog page with the choices in the form. Nothing is saved, and a wrong
+     * value is left out until staff correct it.
+     */
+    public function preview(Request $request, JournalIndex $journal): Response
+    {
+        $settings = clone JournalSetting::current();
+        if ($request->isMethod('post')) {
+            $rules = SaveJournalPageRequest::createFrom($request)->rules();
+            $validator = Validator::make($request->except(['cover', 'maker_photo']), $rules);
+            $settings = SaveJournalPageRequest::apply($settings, $validator->valid());
+            foreach (['cover' => 'cover_image', 'maker_photo' => 'maker_image'] as $upload => $column) {
+                if ($request->boolean('remove_'.$upload)) {
+                    $settings->{$column} = null;
+                }
+            }
+        }
+
+        return response($journal->preview($settings))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function stories(Request $request): JsonResponse
+    {
+        $like = $this->searchPattern($request);
+        $stories = Post::query()->forCards()
+            ->when($like !== null, fn (Builder $query) => $query->whereRaw("title like ? escape '!'", [$like]))
+            ->limit(self::SEARCH_RESULTS)->get();
+
+        return response()->json(['data' => $stories->map($this->storyItem(...))->values()]);
+    }
+
+    public function products(Request $request): JsonResponse
+    {
+        $like = $this->searchPattern($request);
+        $products = Product::query()->published()->with(['category', 'images'])
+            ->when($like !== null, fn (Builder $query) => $query->whereRaw("name like ? escape '!'", [$like]))
+            ->orderBy('name')
+            ->limit(self::SEARCH_RESULTS)->get();
+
+        return response()->json(['data' => $products->map($this->productItem(...))->values()]);
+    }
+
+    /**
+     * The topics visitors can see, and the saved one while it is waiting for a story.
+     *
+     * @return Collection<int, string>
+     */
+    private function closerTopics(JournalSetting $settings): Collection
+    {
+        $topics = PostCategory::query()->listed()->pluck('name', 'id');
+        $saved = $settings->closerCategory;
+        if ($saved instanceof PostCategory && $saved->is_active && ! $topics->has($saved->id)) {
+            $topics->put($saved->id, $saved->name.' (no story yet)');
+        }
+
+        return $topics;
+    }
+
+    private function searchPattern(Request $request): ?string
+    {
+        $search = Str::limit(trim($request->string('q')->toString()), 100, '');
+
+        return $search === '' ? null : '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+    }
+
+    /**
+     * The chosen stories visitors can still open, in the chosen order.
+     *
+     * @return list<array{id: int, title: string, detail: string, image: string|null}>
+     */
+    private function chosenStories(mixed $ids): array
+    {
+        $ids = array_map(intval(...), array_filter((array) $ids, 'is_numeric'));
+        $stories = Post::query()->forCards()->whereKey($ids)->get()->keyBy('id');
+
+        return array_values(array_map($this->storyItem(...), array_filter(array_map($stories->get(...), array_unique($ids)))));
+    }
+
+    /**
+     * @return list<array{id: int, title: string, detail: string, image: string|null}>
+     */
+    private function chosenProducts(mixed $ids): array
+    {
+        $ids = array_map(intval(...), array_filter((array) $ids, 'is_numeric'));
+        $products = Product::query()->published()->with(['category', 'images'])->whereKey($ids)->get()->keyBy('id');
+
+        return array_values(array_map($this->productItem(...), array_filter(array_map($products->get(...), array_unique($ids)))));
+    }
+
+    /**
+     * @return array{id: int, title: string, detail: string, image: string|null}
+     */
+    private function storyItem(Post $post): array
+    {
+        return [
+            'id' => $post->id,
+            'title' => $post->title,
+            'detail' => implode(' · ', array_filter([$post->postCategory?->name ?? 'No topic', $post->published_on?->format('j M Y')])),
+            'image' => $this->thumbnail($post->coverPath()),
+        ];
+    }
+
+    /**
+     * @return array{id: int, title: string, detail: string, image: string|null}
+     */
+    private function productItem(Product $product): array
+    {
+        return [
+            'id' => $product->id,
+            'title' => $product->name,
+            'detail' => (string) $product->category?->name,
+            'image' => $this->thumbnail($product->images->first()?->path),
+        ];
+    }
+
+    /**
+     * The smallest prepared size of a photo.
+     */
+    private function thumbnail(?string $path): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+        $sources = $this->pictures->sources($path);
+
+        return $sources['webp'] !== null ? Str::before($sources['webp'], ' ') : $sources['fallback'];
+    }
+
+    private function storePhoto(UploadedFile $photo, string $name): string
+    {
+        $extension = strtolower((string) ($photo->guessExtension() ?: $photo->getClientOriginalExtension()));
+        $filename = $name.'-'.Str::lower(Str::random(8)).'.'.($extension === 'jpeg' ? 'jpg' : $extension);
         $path = $this->uploads->store($photo, 'journal/page', $filename);
         $this->pictures->ensure($path);
 
@@ -172,15 +218,9 @@ class JournalSettingController extends Controller
 
     private function deleteManaged(?string $path): void
     {
-        if (! is_string($path) || $path === '') {
-            return;
+        $path = str_replace('\\', '/', (string) $path);
+        if (str_starts_with($path, 'storage/journal/page/') || str_starts_with($path, 'assets/img/journal/page/')) {
+            $this->uploads->delete($path);
         }
-
-        $normalized = str_replace('\\', '/', $path);
-        if (! str_starts_with($normalized, 'storage/journal/page/') && ! str_starts_with($normalized, 'assets/img/journal/page/')) {
-            return;
-        }
-
-        $this->uploads->delete($normalized);
     }
 }

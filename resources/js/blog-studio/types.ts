@@ -54,6 +54,8 @@ export type StudioBlog = {
   metaDescription: string;
   tags: string[];
   categoryIds: number[];
+  authorId: number | null;
+  publishedOn: string | null;
   previewUrl: string | null;
   publicUrl: string;
 };
@@ -118,6 +120,7 @@ export type Bootstrap = {
   media?: StudioMedia[];
   products?: Array<{ id: number; name: string }>;
   categories: StudioCategory[];
+  authors: Array<{ id: number; name: string }>;
   blocks: BlockDefinition[];
   templates: Array<{ id: string; name: string; description: string; document: { type: string; schemaVersion: number; content: Array<Record<string, unknown>> } }>;
   frame: {
@@ -126,7 +129,7 @@ export type Bootstrap = {
   };
   processStages: string[];
   excerptRules: ExcerptRules;
-  timezone: { label: string; nowInput: string };
+  timezone: { label: string; nowInput: string; today: string };
   permissions: {
     publish: boolean;
     schedule: boolean;
@@ -165,6 +168,8 @@ export type ArticleMetadata = {
   featuredImageAlt: string;
   tags: string[];
   categoryIds: number[];
+  authorId: number | null;
+  publishedOn: string;
 };
 
 export type OutlineItem = {

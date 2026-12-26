@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Category;
 use App\Models\HomeImage;
 use App\Models\HomeSection;
+use App\Models\JournalSetting;
 use Illuminate\Support\Collection;
 
 final class HomeContent
@@ -39,8 +40,9 @@ final class HomeContent
                 'body' => 'Shaped over millions of years, natural Indian stone brings distinct textures to walls, pathways, roofs and architectural details. Explore panels, cladding, steps, kerbs, mosaics and veneers alongside our wider stone range. We supply, manufacture and export natural stone products from India.',
             ],
             'journal' => [
-                'heading' => 'Notes on Indian stone',
-                'button_label' => 'Read the blog →',
+                'heading' => 'From '.JournalSetting::NAME,
+                'body' => 'Stories about Indian stone and where people use it.',
+                'button_label' => 'Read '.JournalSetting::NAME.' →',
             ],
             'enquiry' => [
                 'eyebrow' => 'Let’s discuss your project',
@@ -66,6 +68,14 @@ final class HomeContent
         }
 
         return $copy;
+    }
+
+    /**
+     * Staff can switch off a part that has a switch. Every other part is always shown.
+     */
+    public function isShown(string $key): bool
+    {
+        return $this->sections()->get($key)?->is_enabled ?? true;
     }
 
     /**
@@ -186,7 +196,7 @@ final class HomeContent
 
     /**
      * @param  Collection<int, Category>  $categories
-     * @return list<array{key: string, title: string, intro: string, save: string, kind: string, fields: list<array{name: string, label: string, value: string, multiline: bool}>, items: list<array<string, mixed>>}>
+     * @return list<array{key: string, title: string, intro: string, save: string, kind: string, fields: list<array{name: string, label: string, value: string, multiline: bool}>, items: list<array<string, mixed>>, switch?: array{label: string, checked: bool}}>
      */
     public function groups(Collection $categories): array
     {
@@ -195,7 +205,10 @@ final class HomeContent
             $this->copyPanel('supplier', 'Supplier line', 'The heading and paragraph under the opening slides.', 'Save supplier line', ['heading', 'body']),
             $this->explorePanel($categories),
             $this->stonePanel(),
-            $this->copyPanel('journal', 'Journal', 'The heading and link above the latest notes. The notes themselves come from the blog.', 'Save journal', ['heading', 'button_label']),
+            [
+                ...$this->copyPanel('journal', 'From the blog', 'The row near the end of the home page. It shows the same three stories as The Edit on the blog page, and only appears once a story is published. Leave a field empty to go back to the standard words.', 'Save blog row', ['heading', 'body', 'button_label']),
+                'switch' => ['label' => 'Show this row on the home page', 'checked' => $this->isShown('journal')],
+            ],
             $this->copyPanel('enquiry', 'Closing band', 'The last invitation on the home page.', 'Save closing band', ['eyebrow', 'heading', 'body', 'button_label']),
         ];
     }
@@ -320,6 +333,7 @@ final class HomeContent
                 'value' => $copy[$name] ?? '',
                 'multiline' => $name === 'body',
                 'max' => match (true) {
+                    $name === 'body' && $key === 'journal' => 300,
                     $name === 'body' && $key === 'enquiry' => 500,
                     $name === 'body' => 1200,
                     $name === 'eyebrow', $name === 'button_label' => 80,

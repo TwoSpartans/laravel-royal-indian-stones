@@ -14,6 +14,8 @@ export type MetaState = {
   metaDescription: string;
   tagsText: string;
   categoryIds: number[];
+  authorId: number | null;
+  publishedOn: string;
   featuredMediaId: number | null;
   featuredUrl: string | null;
   featuredAlt: string;
@@ -56,6 +58,9 @@ const ACCEPT = 'image/jpeg,image/png,image/webp';
 const BLOCK_NAMES: Record<string, string> = {
   paragraph: 'Paragraph',
   heading: 'Heading',
+  list: 'List',
+  quote: 'Quote',
+  video: 'Video',
   image: 'Image',
   splitSection: 'Text and image',
   productSpotlight: 'Product Spotlight',
@@ -180,12 +185,14 @@ export function ArticleSettings({ bootstrap, meta, onMeta, uploading, onUploadFe
       <Field label="Tags" id="article-tags" hint="Separate tags with commas.">
         <input id="article-tags" value={meta.tagsText} onChange={(event) => onMeta({ tagsText: event.target.value })} />
       </Field>
-      <Field label="Category" id="article-categories" hint="One category. It is the public filter and the related-story group.">
+      <Field label="Main topic" id="article-categories" hint="Shown on the story card and above the title.">
         <select
           id="article-categories"
           value={meta.categoryIds[0] ? String(meta.categoryIds[0]) : ''}
           onChange={(event) => onMeta({
-            categoryIds: event.target.value === '' ? [] : [Number(event.target.value)],
+            categoryIds: event.target.value === ''
+              ? []
+              : [Number(event.target.value), ...meta.categoryIds.slice(1).filter((id) => id !== Number(event.target.value))],
           })}
         >
           <option value="">None</option>
@@ -196,6 +203,53 @@ export function ArticleSettings({ bootstrap, meta, onMeta, uploading, onUploadFe
           ))}
         </select>
       </Field>
+      {meta.categoryIds[0] && bootstrap.categories.length > 1 ? (
+        <fieldset className="studio-field">
+          <legend>Also show under</legend>
+          {bootstrap.categories.filter((category) => category.id !== meta.categoryIds[0]).map((category) => (
+            <label key={category.id} className="studio-check">
+              <input
+                type="checkbox"
+                checked={meta.categoryIds.includes(category.id)}
+                onChange={(event) => onMeta({
+                  categoryIds: event.target.checked
+                    ? [...meta.categoryIds, category.id]
+                    : meta.categoryIds.filter((id) => id !== category.id),
+                })}
+              />
+              {category.name}{category.isActive ? '' : ' (hidden)'}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      <Field label="Author" id="article-author" hint="Add names under Blog authors in the admin menu.">
+        <select
+          id="article-author"
+          value={meta.authorId ? String(meta.authorId) : ''}
+          onChange={(event) => onMeta({ authorId: event.target.value === '' ? null : Number(event.target.value) })}
+        >
+          <option value="">Royal Indian Stones (no author page)</option>
+          {bootstrap.authors.map((author) => (
+            <option key={author.id} value={author.id}>{author.name}</option>
+          ))}
+        </select>
+      </Field>
+      {bootstrap.blog.publishedOn ? (
+        <Field label="Publish date" id="article-published-on" hint="Today or an earlier day. It decides the order of the stories.">
+          <input
+            id="article-published-on"
+            type="date"
+            value={meta.publishedOn}
+            max={bootstrap.timezone.today}
+            onChange={(event) => onMeta({ publishedOn: event.target.value })}
+          />
+        </Field>
+      ) : (
+        <div className="studio-field">
+          <p className="studio-field__label">Publish date</p>
+          <p className="studio-hint">Set on the day you publish. To publish on a later day, use Schedule.</p>
+        </div>
+      )}
       <div className="studio-field" id="article-featured">
         <p className="studio-field__label">Featured image</p>
         {meta.featuredUrl ? (
@@ -265,6 +319,45 @@ function BlockSettings(props: Props) {
             </button>
           </div>
         </fieldset>
+      ) : null}
+
+      {selected.type === 'list' ? (
+        <fieldset className="studio-field">
+          <legend>List style</legend>
+          <div className="studio-segmented">
+            <button type="button" aria-pressed={attrs.style !== 'numbered'} onClick={() => update({ style: 'bullet' })}>Bullet points</button>
+            <button type="button" aria-pressed={attrs.style === 'numbered'} onClick={() => update({ style: 'numbered' })}>Numbers</button>
+          </div>
+          <p className="studio-hint">Press Enter for a new line. Press Enter on an empty line to leave the list.</p>
+        </fieldset>
+      ) : null}
+
+      {selected.type === 'quote' ? (
+        <Field label="Who said it (optional)" id="block-quote-source" hint="Quote only words that were really said or written.">
+          <input id="block-quote-source" value={String(attrs.source ?? '')} maxLength={140} onChange={(event) => update({ source: event.target.value })} />
+        </Field>
+      ) : null}
+
+      {selected.type === 'video' ? (
+        <>
+          <Field label="Video address" id="block-video-url" hint="The address of a YouTube or Vimeo video.">
+            <input
+              id="block-video-url"
+              value={String(attrs.url ?? '')}
+              maxLength={300}
+              inputMode="url"
+              spellCheck={false}
+              placeholder="https://www.youtube.com/watch?v=…"
+              onChange={(event) => update({ url: event.target.value })}
+            />
+          </Field>
+          <Field label="Title" id="block-video-title" hint="Says what the video is, for people using a screen reader.">
+            <input id="block-video-title" value={String(attrs.title ?? '')} maxLength={140} onChange={(event) => update({ title: event.target.value })} />
+          </Field>
+          <Field label="Caption (optional)" id="block-video-caption">
+            <input id="block-video-caption" value={String(attrs.caption ?? '')} maxLength={300} onChange={(event) => update({ caption: event.target.value })} />
+          </Field>
+        </>
       ) : null}
 
       {selected.type === 'image' ? (

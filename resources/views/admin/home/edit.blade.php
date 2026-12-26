@@ -4,7 +4,7 @@
       'supplier' => 'Supplier line',
       'explore' => 'Explore collection',
       'stones' => 'Natural Indian Stones',
-      'journal' => 'Journal',
+      'journal' => 'From the blog',
       'enquiry' => 'Closing band',
   ];
   $nav = [];
@@ -40,7 +40,7 @@
 <x-admin.layout title="Home page" description="Change the words and photos in each part of the home page. Each tab is saved on its own.">
   @push('head')
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-    <link href="{{ asset('assets/css/admin-editors.css') }}?v=1" rel="stylesheet">
+    <link href="{{ asset('assets/css/admin-editors.css') }}?v=2" rel="stylesheet">
     <script>
     document.documentElement.classList.add('home-editor-enhanced');
     @if(! $errors->any())
@@ -93,6 +93,10 @@
           @csrf
           @method('PUT')
           <x-admin.section :title="$group['title']" :text="$group['intro']">
+            @isset($group['switch'])
+              <input type="hidden" name="copy[{{ $group['key'] }}][is_enabled]" value="0">
+              <x-admin.check :label="$group['switch']['label']" :name="'copy['.$group['key'].'][is_enabled]'" :checked="$group['switch']['checked']" />
+            @endisset
             @foreach($group['fields'] as $field)
               <x-admin.input :label="$field['label']" :name="'copy['.$group['key'].']['.$field['name'].']'" :id="$group['key'].'-'.$field['name']" :value="$field['value']" :rows="$field['multiline'] ? 4 : null" :maxlength="$field['max']" data-field="{{ $field['name'] }}" />
             @endforeach

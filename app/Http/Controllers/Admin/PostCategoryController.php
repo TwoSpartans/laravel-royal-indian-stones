@@ -16,7 +16,8 @@ class PostCategoryController extends Controller
     {
         return view('admin.post-categories.index', [
             'editing' => $request->filled('edit') ? PostCategory::query()->find($request->integer('edit')) : null,
-            'categories' => PostCategory::query()->withCount('posts')->orderBy('name')->get(),
+            'categories' => PostCategory::query()->withCount('posts')->orderBy('position')->orderBy('name')->get(),
+            'listed' => PostCategory::query()->listed()->pluck('id'),
         ]);
     }
 
@@ -24,37 +25,53 @@ class PostCategoryController extends Controller
     {
         PostCategory::query()->create($this->validated($request, null));
 
-        return redirect()->route('admin.post-categories.index')->with('status', 'Category saved.');
+        return redirect()->route('admin.post-categories.index')->with('status', 'Topic saved.');
     }
 
     public function update(Request $request, PostCategory $postCategory): RedirectResponse
     {
         $postCategory->update($this->validated($request, $postCategory));
 
-        return redirect()->route('admin.post-categories.index')->with('status', 'Category updated.');
+        return redirect()->route('admin.post-categories.index')->with('status', 'Topic updated.');
     }
 
     public function destroy(PostCategory $postCategory): RedirectResponse
     {
         $postCategory->delete();
 
-        return redirect()->route('admin.post-categories.index')->with('status', 'Category deleted.');
+        return redirect()->route('admin.post-categories.index')->with('status', 'Topic deleted.');
     }
 
     /**
-     * @return array{name: string, slug: string}
+     * @return array{name: string, slug: string, description?: string|null, is_active?: bool, position?: int}
      */
     private function validated(Request $request, ?PostCategory $current): array
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:120']]);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'position' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:999'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
         $slug = Str::slug($data['name']);
         if ($slug === '') {
             throw ValidationException::withMessages(['name' => 'Use at least one letter or number in the name.']);
         }
         if (PostCategory::query()->where('slug', $slug)->when($current, fn ($query) => $query->whereKeyNot($current->id))->exists()) {
-            throw ValidationException::withMessages(['name' => 'A blog category with this name already exists.']);
+            throw ValidationException::withMessages(['name' => 'A blog topic with this name already exists.']);
         }
 
-        return ['name' => $data['name'], 'slug' => $slug];
+        $topic = ['name' => $data['name'], 'slug' => $slug];
+        if (array_key_exists('description', $data)) {
+            $topic['description'] = $data['description'];
+        }
+        if (array_key_exists('position', $data)) {
+            $topic['position'] = (int) $data['position'];
+        }
+        if (array_key_exists('is_active', $data)) {
+            $topic['is_active'] = $request->boolean('is_active');
+        }
+
+        return $topic;
     }
 }

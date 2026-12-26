@@ -95,35 +95,21 @@
     </div>
   </section>
   @if($posts->isNotEmpty())
-    <section class="home-journal" aria-labelledby="journal-title">
+    <section class="journal journal-home" aria-labelledby="journal-title">
       <div class="container">
-        <div class="section-heading">
-          <div><h2 id="journal-title">{{ $journalCopy['heading'] }}</h2></div>
-          <a class="text-link" href="{{ url('/blog') }}">{{ $journalCopy['button_label'] }}</a>
+        <div class="journal-heading">
+          <div>
+            <h2 id="journal-title">{{ $journalCopy['heading'] }}</h2>
+            <p>{{ $journalCopy['body'] }}</p>
+          </div>
+          <a class="ris-button ris-button-outline" href="{{ url('/blog') }}">{{ $journalCopy['button_label'] }}</a>
         </div>
-        <div class="journal-grid">
-          @foreach($posts as $post)
-            <a class="catalogue-card" href="{{ url('/'.$post->slug) }}">
-              @if($post->image)
-                <x-picture src="{{ $post->image }}" :alt="$post->featured_image_alt ?: $post->title" width="800" height="600" loading="lazy" sizes="(max-width: 767px) calc(100vw - 40px), 33vw" />
-              @endif
-              <div class="catalogue-card-body">
-                @if($post->postCategory)
-                  <p class="eyebrow">{{ $post->postCategory->name }}</p>
-                @endif
-                <div class="catalogue-card-title">
-                  <h3>{{ $post->title }}</h3>
-                  <span class="text-link">Read note →</span>
-                </div>
-                @if($post->published_on)
-                  <p class="catalogue-card-detail"><time datetime="{{ $post->published_on->toDateString() }}">{{ $post->published_on->format('j F Y') }}</time></p>
-                @endif
-              </div>
-            </a>
-          @endforeach
-        </div>
+        <x-journal.edit :posts="$posts" />
       </div>
     </section>
+    @push('head')
+      @include('partials.journal-head')
+    @endpush
   @endif
 </main>
 @endsection

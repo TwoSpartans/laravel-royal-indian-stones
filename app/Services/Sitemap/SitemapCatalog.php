@@ -10,10 +10,12 @@ use App\Models\HomeSection;
 use App\Models\JournalMedia;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\Product;
 use App\Models\Project;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Collects the canonical addresses the public site already serves.
@@ -130,6 +132,13 @@ class SitemapCatalog
                     }
                     $this->put($entries, $loc, $post->updated_at);
                 }
+            });
+
+        PostAuthor::query()
+            ->whereHas('posts', fn (Builder $posts) => $posts->published())
+            ->get(['id', 'slug', 'updated_at'])
+            ->each(function (PostAuthor $author) use (&$entries): void {
+                $this->put($entries, SitemapUrl::page('/blog/author/'.$author->slug), $author->updated_at);
             });
 
         return new SitemapSnapshot($this->sorted($entries), $exclusions);

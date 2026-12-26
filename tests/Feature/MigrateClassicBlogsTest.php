@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Models\PostCategory;
 use App\Models\PostReference;
 use App\Models\User;
+use App\Services\BlogStudio\ClassicToStudioConverter;
 use App\Services\BlogStudio\StudioDocumentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -113,6 +114,22 @@ HTML;
             ->assertOk()
             ->assertSee('What to look for')
             ->assertDontSee('Classic editor article');
+    }
+
+    public function test_hidden_html_comments_do_not_become_visible_text(): void
+    {
+        $post = Post::query()->create([
+            'slug' => 'note-with-comment',
+            'title' => 'Note with comment',
+            'body' => '<!-- blog description --><div>Sandstone <!-- check this -->keeps its colour.</div>',
+            'content_source' => 'classic',
+        ]);
+
+        $document = json_encode(app(ClassicToStudioConverter::class)->convert($post));
+
+        $this->assertStringContainsString('keeps its colour.', $document);
+        $this->assertStringNotContainsString('blog description', $document);
+        $this->assertStringNotContainsString('check this', $document);
     }
 
     public function test_opening_a_classic_article_migrates_it_into_studio(): void

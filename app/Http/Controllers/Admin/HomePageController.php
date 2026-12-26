@@ -77,7 +77,7 @@ class HomePageController extends Controller
             'supplier' => 'Supplier line saved.',
             'explore' => 'Explore the collection saved.',
             'stones' => 'Natural Indian Stones saved.',
-            'journal' => 'Journal heading saved.',
+            'journal' => 'Blog row saved.',
             'enquiry' => 'Closing band saved.',
         };
 
@@ -95,7 +95,7 @@ class HomePageController extends Controller
         return match ($section) {
             'supplier' => ['heading' => 160, 'body' => 1200],
             'explore', 'stones' => ['heading' => 160, 'body' => 1200],
-            'journal' => ['heading' => 160, 'button_label' => 80],
+            'journal' => ['heading' => 160, 'body' => 300, 'button_label' => 80],
             'enquiry' => ['eyebrow' => 80, 'heading' => 160, 'body' => 500, 'button_label' => 80],
             default => [],
         };
@@ -163,7 +163,11 @@ class HomePageController extends Controller
             $record->{$field} = $value === '' ? null : $value;
         }
 
-        if ($this->sectionIsBlank($record)) {
+        if ($section === 'journal' && array_key_exists('is_enabled', $bag[$section])) {
+            $record->is_enabled = filter_var($bag[$section]['is_enabled'], FILTER_VALIDATE_BOOLEAN);
+        }
+
+        if ($record->is_enabled && $this->sectionIsBlank($record)) {
             if ($record->exists) {
                 $record->delete();
             }

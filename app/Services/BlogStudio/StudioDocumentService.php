@@ -4,8 +4,10 @@ namespace App\Services\BlogStudio;
 
 use App\Models\JournalMedia;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\PostCategory;
 use App\Models\PostDraft;
+use App\Models\PostRedirect;
 use App\Models\PostReference;
 use App\Services\RichContent\DocumentValidator;
 use App\Services\RichContent\QualityChecker;
@@ -90,6 +92,9 @@ class StudioDocumentService
                 'featuredImageAlt' => $source->featured_image_alt,
                 'image' => $source->image,
                 'categoryId' => $source->post_category_id,
+                'extraCategoryIds' => $source->extraCategories->modelKeys(),
+                'authorId' => $source->post_author_id,
+                'publishedOn' => $source->published_on?->toDateString(),
             ]);
             if (! $post->isStudio()) {
                 $post->classic_body_backup = trim((string) $post->classic_body_backup) === ''
@@ -100,9 +105,10 @@ class StudioDocumentService
             $post->body_document = $document;
             $post->status = 'published';
             $post->is_published = true;
+            $dueOn = $post->scheduled_for?->isPast() ? $post->scheduled_for->toDateString() : null;
             $post->scheduled_for = null;
             $post->schedule_failure_reason = null;
-            $post->published_on = $post->published_on ?? now()->toDateString();
+            $post->published_on = $post->published_on ?? $dueOn ?? now()->toDateString();
             $post->lock_version = ((int) $post->lock_version) + 1;
             $post->save();
             $post->draft()?->delete();
@@ -322,6 +328,9 @@ class StudioDocumentService
                 'featured_image_alt' => $this->nullable($metadata['featuredImageAlt'] ?? $post->featured_image_alt, 180),
                 'image' => array_key_exists('image', $metadata) ? $metadata['image'] : $post->image,
                 'post_category_id' => $this->categoryId($metadata, $post),
+                'extra_category_ids' => $metadata['extraCategoryIds'] ?? $post->extraCategories->modelKeys(),
+                'post_author_id' => array_key_exists('authorId', $metadata) ? $metadata['authorId'] : $post->post_author_id,
+                'published_on' => $metadata['publishedOn'] ?? $post->published_on,
             ],
         );
     }
@@ -358,6 +367,16 @@ class StudioDocumentService
         if (array_key_exists('categoryId', $metadata)) {
             $categoryId = $metadata['categoryId'];
             $post->post_category_id = $categoryId === null || $categoryId === '' ? null : (int) $categoryId;
+        }
+        if (array_key_exists('extraCategoryIds', $metadata)) {
+            $post->extraCategories()->sync($metadata['extraCategoryIds']);
+            $post->unsetRelation('extraCategories');
+        }
+        if (array_key_exists('authorId', $metadata)) {
+            $post->post_author_id = $metadata['authorId'];
+        }
+        if (($metadata['publishedOn'] ?? null) !== null && $post->published_on !== null) {
+            $post->published_on = $metadata['publishedOn'];
         }
     }
 
@@ -541,33 +560,31 @@ class StudioDocumentService
             return $post;
         }
 
-        $copy = $post->replicate();
-        $copy->title = $post->draft->title;
-        $copy->slug = $post->draft->slug;
-        $copy->summary = $post->draft->excerpt;
-        $copy->meta_title = $post->draft->meta_title;
-        $copy->meta_description = $post->draft->meta_description;
-        $copy->tags = $post->draft->tags;
-        $copy->featured_image_alt = $post->draft->featured_image_alt;
-        $copy->image = $post->draft->image;
-        $copy->post_category_id = $post->draft->post_category_id;
-        $copy->id = $post->id;
-
-        return $copy;
+        return $this->previewPost($post, $post->draft);
     }
 
-    private function previewPost(Post $post, PostDraft $draft): Post
+    /**
+     * The story as its private draft describes it. Nothing is saved.
+     */
+    public function previewPost(Post $post, PostDraft $draft): Post
     {
         $copy = $post->replicate();
+        $copy->exists = true;
         $copy->title = $draft->title;
         $copy->slug = $draft->slug;
         $copy->summary = $draft->excerpt;
         $copy->meta_title = $draft->meta_title;
         $copy->meta_description = $draft->meta_description;
+        $copy->tags = $draft->tags;
         $copy->featured_image_alt = $draft->featured_image_alt;
         $copy->image = $draft->image;
         $copy->post_category_id = $draft->post_category_id;
+        $copy->post_author_id = $draft->post_author_id;
+        $copy->published_on = $draft->published_on ?? $post->published_on;
         $copy->id = $post->id;
+        $copy->unsetRelation('postCategory');
+        $copy->unsetRelation('author');
+        $copy->setRelation('extraCategories', PostCategory::query()->whereKey($draft->extra_category_ids ?? [])->get());
 
         return $copy;
     }
@@ -581,6 +598,7 @@ class StudioDocumentService
         if (array_key_exists('categoryIds', $metadata) && ! array_key_exists('categoryId', $metadata)) {
             $ids = array_values(array_filter(array_map(intval(...), (array) $metadata['categoryIds']), fn (int $id): bool => $id > 0));
             $metadata['categoryId'] = $ids[0] ?? null;
+            $metadata['extraCategoryIds'] = $this->extraCategoryIds($ids);
         }
         if (array_key_exists('categoryId', $metadata) && $metadata['categoryId'] !== null && $metadata['categoryId'] !== '') {
             $categoryId = (int) $metadata['categoryId'];
@@ -590,6 +608,12 @@ class StudioDocumentService
                 ]);
             }
             $metadata['categoryId'] = $categoryId;
+        }
+        if (array_key_exists('authorId', $metadata)) {
+            $metadata['authorId'] = $this->authorId($metadata['authorId']);
+        }
+        if (array_key_exists('publishedOn', $metadata)) {
+            $metadata['publishedOn'] = $this->publishDate($metadata['publishedOn']);
         }
         if (array_key_exists('featuredMediaId', $metadata)) {
             $mediaId = (int) $metadata['featuredMediaId'];
@@ -608,6 +632,59 @@ class StudioDocumentService
         $metadata['slug'] = $this->resolveSlug($post, $metadata);
 
         return $metadata;
+    }
+
+    /**
+     * The first chosen topic is the main one. The others are extra topics.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private function extraCategoryIds(array $ids): array
+    {
+        $extra = array_values(array_diff(array_unique($ids), [$ids[0] ?? 0]));
+        if (PostCategory::query()->whereKey($extra)->count() !== count($extra)) {
+            throw ValidationException::withMessages([
+                'categoryIds' => 'Choose a category that exists.',
+            ]);
+        }
+
+        return $extra;
+    }
+
+    private function authorId(mixed $value): ?int
+    {
+        $authorId = (int) $value;
+        if ($authorId < 1) {
+            return null;
+        }
+        if (! PostAuthor::query()->whereKey($authorId)->exists()) {
+            throw ValidationException::withMessages([
+                'authorId' => 'Choose an author from the list.',
+            ]);
+        }
+
+        return $authorId;
+    }
+
+    private function publishDate(mixed $value): ?string
+    {
+        $text = trim((string) $value);
+        if ($text === '') {
+            return null;
+        }
+        if (! Carbon::hasFormat($text, 'Y-m-d')) {
+            throw ValidationException::withMessages([
+                'publishedOn' => 'Enter the publish date as day, month and year.',
+            ]);
+        }
+        if ($text > now()->toDateString()) {
+            throw ValidationException::withMessages([
+                'publishedOn' => 'Choose today or an earlier date. A new story can be scheduled for a later day.',
+            ]);
+        }
+
+        return $text;
     }
 
     /**
@@ -631,7 +708,7 @@ class StudioDocumentService
         if ($followsTitle || $requested === '') {
             return $this->uniqueSlug($title !== '' ? $title : 'Untitled article', $post->id);
         }
-        if ($requested !== $current && Post::query()->where('slug', $requested)->whereKeyNot($post->id)->exists()) {
+        if ($requested !== $current && $this->slugIsTaken($requested, $post->id)) {
             return $this->uniqueSlug($requested, $post->id);
         }
 
@@ -646,12 +723,22 @@ class StudioDocumentService
         }
         $slug = $base;
         $suffix = 2;
-        while (Post::query()->where('slug', $slug)->whereKeyNot($ignoreId)->exists()) {
+        while ($this->slugIsTaken($slug, $ignoreId)) {
             $slug = $base.'-'.$suffix;
             $suffix++;
         }
 
         return $slug;
+    }
+
+    /**
+     * An address is taken when another story uses it now, or used it before
+     * and still sends its readers on from there.
+     */
+    private function slugIsTaken(string $slug, int $ignoreId): bool
+    {
+        return Post::query()->where('slug', $slug)->whereKeyNot($ignoreId)->exists()
+            || PostRedirect::query()->where('slug', $slug)->where('post_id', '!=', $ignoreId)->exists();
     }
 
     /**

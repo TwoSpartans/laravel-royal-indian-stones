@@ -3,83 +3,65 @@
 namespace App\Support;
 
 use App\Models\Post;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 final class ArticleReadingLists
 {
+    private const RELATED = 3;
+
+    private const RECENT = 3;
+
     /**
-     * Recent stories and related stories shown beside a public article.
+     * "Keep reading" below a story and the latest stories beside it. No story is in both.
      *
      * @return array{recent: Collection<int, Post>, related: Collection<int, Post>}
      */
     public static function forArticle(Post $post): array
     {
-        $recent = Post::query()->published()->whereKeyNot($post->id)->orderByDesc('published_on')->orderByDesc('id')->limit(4)->get();
-        $related = self::relatedPosts($post)
-            ->reject(fn (Post $item): bool => $recent->contains('id', $item->id))
-            ->take(4)
-            ->values();
-        if ($related->count() < 4) {
-            $exclude = $recent->pluck('id')->merge($related->pluck('id'));
-            $related = $related->concat(
-                Post::query()->published()
-                    ->whereKeyNot($post->id)
-                    ->when($exclude->isNotEmpty(), fn ($query) => $query->whereNotIn('id', $exclude))
-                    ->orderByDesc('published_on')
-                    ->orderByDesc('id')
-                    ->limit(4 - $related->count())
-                    ->get(),
-            )->values();
-        }
+        $related = self::related($post);
 
         return [
-            'recent' => $recent,
             'related' => $related,
+            'recent' => Post::query()->forCards()
+                ->whereKeyNot([$post->id, ...$related->pluck('id')])
+                ->limit(self::RECENT)
+                ->get(),
         ];
     }
 
     /**
+     * Stories from the same topic first, then stories sharing a tag, then the most read.
+     *
      * @return Collection<int, Post>
      */
-    private static function relatedPosts(Post $post): Collection
+    private static function related(Post $post): Collection
     {
+        $topic = $post->postCategory;
+        $tags = array_slice(array_values(array_filter((array) $post->tags, fn (mixed $tag): bool => is_string($tag) && $tag !== '')), 0, 5);
+        $sources = [];
+        if ($topic !== null) {
+            $sources[] = fn (Builder $query): Builder => $query->inTopic($topic);
+        }
+        if ($tags !== []) {
+            $sources[] = fn (Builder $query): Builder => $query->where(function (Builder $query) use ($tags): void {
+                foreach ($tags as $tag) {
+                    $query->orWhereJsonContains('tags', $tag);
+                }
+            });
+        }
+        $sources[] = fn (Builder $query): Builder => $query->reorder()->orderByDesc('view_count')->newest();
+
         $related = collect();
-        if ($post->post_category_id) {
-            $related = Post::query()->published()
-                ->where('post_category_id', $post->post_category_id)
-                ->whereKeyNot($post->id)
-                ->orderByDesc('published_on')
-                ->orderByDesc('id')
-                ->limit(4)
-                ->get();
-        }
-        $tags = array_values(array_filter((array) $post->tags, fn (mixed $tag): bool => is_string($tag) && $tag !== ''));
-        if ($related->count() < 4 && $tags !== []) {
-            $more = Post::query()->published()
-                ->whereKeyNot($post->id)
-                ->whereNotIn('id', $related->pluck('id'))
-                ->where(function ($query) use ($tags): void {
-                    foreach (array_slice($tags, 0, 5) as $tag) {
-                        $query->orWhereJsonContains('tags', $tag);
-                    }
-                })
-                ->orderByDesc('view_count')
-                ->limit(4 - $related->count())
-                ->get();
-            $related = $related->concat($more);
-        }
-        if ($related->count() < 4) {
-            $related = $related->concat(
-                Post::query()->published()
-                    ->whereKeyNot($post->id)
-                    ->whereNotIn('id', $related->pluck('id'))
-                    ->orderByDesc('view_count')
-                    ->orderByDesc('published_on')
-                    ->limit(4 - $related->count())
-                    ->get(),
-            );
+        foreach ($sources as $narrow) {
+            $missing = self::RELATED - $related->count();
+            if ($missing > 0) {
+                $related = $related->concat(
+                    $narrow(Post::query()->forCards()->whereKeyNot([$post->id, ...$related->pluck('id')]))->limit($missing)->get(),
+                );
+            }
         }
 
-        return $related->values();
+        return $related;
     }
 }

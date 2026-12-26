@@ -44,6 +44,20 @@ final class ServedUpload
         return null;
     }
 
+    /**
+     * The path of a photo that is really there. Uploads are looked up in the storage
+     * folder, because the live site serves its files from another directory.
+     */
+    public function existing(?string $path): ?string
+    {
+        $path = str_replace('\\', '/', (string) $path);
+        if ($path === '' || str_contains($path, '..')) {
+            return null;
+        }
+
+        return is_file($this->absolute($path) ?? public_path($path)) ? $path : null;
+    }
+
     public function delete(string $path): void
     {
         if (! $this->isManaged($path)) {

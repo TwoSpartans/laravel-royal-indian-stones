@@ -23,7 +23,19 @@ import {
   updateProductSpotlight,
 } from './editorCommands';
 import { assignMissingBlockIds, BlockId } from './blockIds';
-import { ProductSpotlight, SplitSection, StudioCta, StudioGallery, StudioImage, StudioTable, WorkshopStory } from './extensions';
+import {
+  ProductSpotlight,
+  SplitSection,
+  StudioCta,
+  StudioGallery,
+  StudioImage,
+  StudioList,
+  StudioListItem,
+  StudioQuote,
+  StudioTable,
+  StudioVideo,
+  WorkshopStory,
+} from './extensions';
 import { useMediaQuery } from './hooks';
 import { blockIcon, Icon, type IconName } from './Icon';
 import { ArticleSettings, Inspector, type BlockAction, type InspectorTab, type MetaState, type SelectedBlock } from './Inspector';
@@ -67,6 +79,9 @@ const ERROR_FIELDS: Array<{ prefix: string; id: string; tab?: InspectorTab }> = 
   { prefix: 'metadata.featuredMediaId', id: 'article-featured', tab: 'advanced' },
   { prefix: 'metadata.tags', id: 'article-tags', tab: 'advanced' },
   { prefix: 'metadata.categoryIds', id: 'article-categories', tab: 'advanced' },
+  { prefix: 'categoryIds', id: 'article-categories', tab: 'advanced' },
+  { prefix: 'authorId', id: 'article-author', tab: 'advanced' },
+  { prefix: 'publishedOn', id: 'article-published-on', tab: 'advanced' },
 ];
 
 type Notice = { tone: 'info' | 'success' | 'error'; text: string; link?: { href: string; label: string } };
@@ -82,6 +97,8 @@ function initialMeta(blog: StudioBlog): MetaState {
     metaDescription: blog.metaDescription,
     tagsText: (blog.tags ?? []).join(', '),
     categoryIds: blog.categoryIds,
+    authorId: blog.authorId,
+    publishedOn: blog.publishedOn ?? '',
     featuredMediaId: blog.featuredMediaId,
     featuredUrl: blog.featuredImageUrl,
     featuredAlt: blog.featuredImageAlt,
@@ -101,6 +118,8 @@ function metadataFrom(meta: MetaState): ArticleMetadata {
     featuredImageAlt: meta.featuredAlt,
     tags: meta.tagsText.split(',').map((tag) => tag.trim()).filter(Boolean),
     categoryIds: meta.categoryIds,
+    authorId: meta.authorId,
+    publishedOn: meta.publishedOn,
   };
 }
 
@@ -120,6 +139,9 @@ function documentForSave(json: JSONContent): Record<string, unknown> {
 function contentFor(type: string): JSONContent {
   if (type === 'heading') {
     return { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Section heading' }] };
+  }
+  if (type === 'list') {
+    return { type: 'list', attrs: { style: 'bullet' }, content: [{ type: 'listItem' }] };
   }
   if (type === 'gallery') {
     return { type: 'gallery', attrs: { nodeVersion: 3, mode: 'carousel', heading: '', items: [] } };
@@ -418,7 +440,7 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
 
   const afterInsert = (type: string) => {
     const definition = bootstrap.blocks.find((block) => block.type === type);
-    if (!definition || ['paragraph', 'heading'].includes(type)) {
+    if (!definition || ['paragraph', 'heading', 'list', 'quote'].includes(type)) {
       if (compact) {
         setDrawer(null);
       }
@@ -601,10 +623,15 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
         },
       }),
       Placeholder.configure({
-        placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Write, or type / to insert a block…'),
+        placeholder: ({ node }) => (
+          { heading: 'Heading', quote: 'Quote' }[node.type.name] ?? 'Write, or type / to insert a block…'
+        ),
       }),
       BlockId,
       SelectionOutline,
+      StudioListItem,
+      StudioList,
+      StudioQuote,
       StudioImage,
       SplitSection,
       ProductSpotlight,
@@ -612,6 +639,7 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
       StudioCta,
       StudioGallery,
       StudioTable,
+      StudioVideo,
     ],
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
@@ -624,6 +652,9 @@ export function StudioWorkspace({ bootstrap }: { bootstrap: Bootstrap }) {
         role: 'textbox',
       },
       handleKeyDown: (_view: unknown, event: KeyboardEvent) => handlers.current.keyDown(event),
+      transformPastedHTML: (html: string) => html
+        .replace(/<li([^>]*)>\s*<p[^>]*>/gi, '<li$1>')
+        .replace(/<\/p>\s*<\/li>/gi, '</li>'),
     },
     onCreate: ({ editor: instance }: { editor: Editor }) => handlers.current.create(instance),
     onUpdate: ({ editor: instance, transaction }: { editor: Editor; transaction: { getMeta: (key: string) => unknown } }) => {

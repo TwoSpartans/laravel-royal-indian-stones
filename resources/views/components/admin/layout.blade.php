@@ -92,7 +92,7 @@ try { if (localStorage.getItem('ap-sidebar') === 'closed') document.body.classLi
     </div>
   </form>
 </dialog>
-<script src="{{ asset('assets/js/admin-panel.js') }}?v=5"></script>
+<script src="{{ asset('assets/js/admin-panel.js') }}?v=6"></script>
 @stack('scripts')
 </body>
 </html>

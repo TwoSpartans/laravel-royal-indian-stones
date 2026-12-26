@@ -18,6 +18,32 @@
         <h2 class="{{ $frame }}">{!! $inline->inline($block['content'] ?? []) !!}</h2>
       @endif
       @break
+    @case('list')
+      @php $listTag = ($attrs['style'] ?? 'bullet') === 'numbered' ? 'ol' : 'ul'; @endphp
+      <{{ $listTag }} class="rich-list {{ $frame }}">
+        @foreach($block['content'] ?? [] as $line)
+          @continue(! is_array($line) || ($line['content'] ?? []) === [])
+          <li>{!! $inline->inline($line['content']) !!}</li>
+        @endforeach
+      </{{ $listTag }}>
+      @break
+    @case('quote')
+      @if(($block['content'] ?? []) !== [])
+        <figure class="rich-quote {{ $frame }}">
+          <blockquote><p>{!! $inline->inline($block['content']) !!}</p></blockquote>
+          @if(filled($attrs['source'] ?? null))<figcaption>{{ $attrs['source'] }}</figcaption>@endif
+        </figure>
+      @endif
+      @break
+    @case('video')
+      @php $player = \App\Services\RichContent\VideoAddress::player($attrs['url'] ?? null); @endphp
+      @if($player)
+        <figure class="rich-video {{ $frame }}">
+          <div class="rich-video__frame"><iframe src="{{ $player }}" title="{{ ($attrs['title'] ?? '') ?: 'Video' }}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+          @if(filled($attrs['caption'] ?? null))<figcaption>{{ $attrs['caption'] }}</figcaption>@endif
+        </figure>
+      @endif
+      @break
     @case('splitSection')
       @php
         $photo = $media->get((int) ($attrs['mediaId'] ?? 0));

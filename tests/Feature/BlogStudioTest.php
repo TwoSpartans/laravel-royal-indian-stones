@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\JournalMedia;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\PostCategory;
 use App\Models\PostDraft;
 use App\Models\Product;
@@ -162,6 +163,57 @@ class BlogStudioTest extends TestCase
             ->assertSee('storage/journal/9/slate-face.jpg', false);
     }
 
+    public function test_list_quote_and_video_blocks_are_saved_and_printed_safely(): void
+    {
+        $post = $this->studioPost();
+
+        $this->actingAs(User::factory()->create())->putJson('/admin/posts/'.$post->id.'/studio', [
+            'baseVersion' => 1,
+            'document' => $this->document([
+                ['type' => 'list', 'attrs' => ['style' => 'numbered'], 'content' => [
+                    ['type' => 'listItem', 'content' => [['type' => 'text', 'text' => 'Measure the floor']]],
+                    ['type' => 'listItem', 'content' => [['type' => 'text', 'text' => 'Order <script>alert(1)</script> samples']]],
+                ]],
+                ['type' => 'quote', 'attrs' => ['source' => 'A mason in Jodhpur'], 'content' => [['type' => 'text', 'text' => 'Stone keeps its own time.']]],
+                ['type' => 'video', 'attrs' => ['url' => 'https://youtu.be/dQw4w9WgXcQ', 'title' => 'Cutting a slab']],
+                ['type' => 'video', 'attrs' => ['url' => 'https://example.test/film.mp4', 'title' => 'Another site']],
+            ]),
+        ])->assertOk();
+        $post->refresh()->update(['is_published' => true, 'status' => 'published', 'published_on' => '2024-05-01']);
+
+        $this->get('/'.$post->slug)
+            ->assertOk()
+            ->assertSeeInOrder(['<ol class="rich-list', 'Measure the floor', 'rich-quote', 'Stone keeps its own time.', 'A mason in Jodhpur'], false)
+            ->assertSee('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
+            ->assertDontSee('https://example.test/film.mp4', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
+        $this->get('/blog?q=mason')->assertOk()->assertSee('Studio draft');
+    }
+
+    public function test_topics_author_and_date_of_a_live_story_change_only_after_publishing(): void
+    {
+        $marble = PostCategory::query()->create(['name' => 'Marble', 'slug' => 'marble']);
+        $guides = PostCategory::query()->create(['name' => 'Guides', 'slug' => 'guides']);
+        $author = PostAuthor::factory()->create();
+        $post = $this->studioPost();
+        $post->update(['is_published' => true, 'status' => 'published', 'published_on' => '2024-05-01', 'post_category_id' => $guides->id]);
+
+        $this->actingAs(User::factory()->create())->putJson('/admin/posts/'.$post->id.'/studio', [
+            'baseVersion' => 1,
+            'document' => $this->document([['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'New words.']]]]),
+            'metadata' => ['title' => $post->title, 'categoryIds' => [$marble->id, $guides->id], 'authorId' => $author->id, 'publishedOn' => '2024-06-02'],
+        ])->assertOk();
+
+        $post->refresh();
+        $this->assertSame($guides->id, $post->post_category_id);
+        $this->assertNotSame($author->id, $post->post_author_id);
+        $this->assertSame('2024-05-01', $post->published_on->toDateString());
+        $draft = $post->draft;
+        $this->assertSame($marble->id, $draft->post_category_id);
+        $this->assertSame($author->id, $draft->post_author_id);
+        $this->assertSame('2024-06-02', $draft->published_on->toDateString());
+    }
+
     public function test_publish_stays_blocked_until_a_text_and_image_block_has_a_described_photograph(): void
     {
         $admin = User::factory()->create();
@@ -290,8 +342,8 @@ class BlogStudioTest extends TestCase
         $admin = User::factory()->create();
         $guides = PostCategory::query()->create(['name' => 'Guides', 'slug' => 'guides']);
         $yards = PostCategory::query()->create(['name' => 'Yards', 'slug' => 'yards']);
-        $current = JournalMedia::query()->create(['path' => 'journal/current.jpg', 'alt' => 'Current stone']);
-        $next = JournalMedia::query()->create(['path' => 'journal/next.jpg', 'alt' => 'Next stone']);
+        $current = JournalMedia::query()->create(['path' => 'assets/img/about.jpg', 'alt' => 'Current stone']);
+        $next = JournalMedia::query()->create(['path' => 'assets/img/slide/slide-3.jpg', 'alt' => 'Next stone']);
         $post = Post::query()->create([
             'slug' => 'live-stone',
             'title' => 'Live stone',

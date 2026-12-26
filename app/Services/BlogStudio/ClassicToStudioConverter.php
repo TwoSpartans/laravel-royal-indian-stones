@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Services\RichContent\DocumentValidator;
 use App\Support\ResponsivePicture;
 use App\Support\ServedUpload;
+use DOMComment;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -117,6 +118,10 @@ class ClassicToStudioConverter
             return $this->heading($node, $tag === 'h3' ? 3 : 2);
         }
         if (in_array($tag, ['ul', 'ol'], true)) {
+            $list = $this->listBlock($node, $tag === 'ol' ? 'numbered' : 'bullet');
+            if ($list !== null) {
+                return [$list];
+            }
             $blocks = [];
             foreach ($node->childNodes as $child) {
                 if ($child instanceof DOMElement && strtolower($child->nodeName) === 'li') {
@@ -126,7 +131,13 @@ class ClassicToStudioConverter
 
             return $blocks;
         }
-        if (in_array($tag, ['p', 'blockquote', 'li', 'div', 'section', 'article'], true)) {
+        if ($tag === 'blockquote') {
+            return array_map(
+                fn (array $block): array => $block['type'] === 'paragraph' ? ['type' => 'quote', 'content' => $block['content']] : $block,
+                $this->flow($node),
+            );
+        }
+        if (in_array($tag, ['p', 'li', 'div', 'section', 'article'], true)) {
             return $this->flow($node);
         }
 
@@ -136,6 +147,32 @@ class ClassicToStudioConverter
         }
 
         return $blocks;
+    }
+
+    /**
+     * A list whose lines hold only text. A list with photographs or a list
+     * inside a list is written out as separate blocks instead.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function listBlock(DOMElement $element, string $style): ?array
+    {
+        $lines = [];
+        foreach ($element->childNodes as $child) {
+            if (! $child instanceof DOMElement || strtolower($child->nodeName) !== 'li') {
+                continue;
+            }
+            $blocks = $this->flow($child);
+            if ($blocks === []) {
+                continue;
+            }
+            if (count($blocks) > 1 || $blocks[0]['type'] !== 'paragraph') {
+                return null;
+            }
+            $lines[] = ['type' => 'listItem', 'content' => $blocks[0]['content']];
+        }
+
+        return $lines === [] || count($lines) > 60 ? null : ['type' => 'list', 'attrs' => ['style' => $style], 'content' => $lines];
     }
 
     /**
@@ -290,6 +327,9 @@ class ClassicToStudioConverter
      */
     private function inlineFrom(DOMNode $node, array $marks = []): array
     {
+        if ($node instanceof DOMComment) {
+            return [];
+        }
         if (! $node instanceof DOMElement) {
             $text = preg_replace('/\s+/u', ' ', $node->textContent ?? '') ?? '';
             if ($text === '') {

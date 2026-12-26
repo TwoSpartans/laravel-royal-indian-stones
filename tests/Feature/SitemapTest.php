@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\SitemapExclusion;
@@ -153,6 +154,25 @@ class SitemapTest extends TestCase
 
         $this->get('/sitemap-journal.xml')->assertNotFound();
         $this->get('/sitemap.xml')->assertDontSee('courtyard-note', false)->assertDontSee('future-note', false);
+    }
+
+    public function test_author_pages_are_listed_while_the_author_has_a_published_story(): void
+    {
+        $author = PostAuthor::factory()->create(['slug' => 'asha-rao']);
+        $story = Post::query()->create([
+            'slug' => 'courtyard-note',
+            'title' => 'Courtyard note',
+            'body' => '<p>Stone in a courtyard.</p>',
+            'is_published' => true,
+            'status' => 'published',
+            'published_on' => '2026-03-01',
+            'post_author_id' => $author->id,
+        ]);
+        $this->get('/sitemap-journal.xml')->assertOk()->assertSee('/blog/author/asha-rao<', false);
+
+        $story->update(['post_author_id' => null]);
+
+        $this->get('/sitemap-journal.xml')->assertOk()->assertDontSee('/blog/author/asha-rao<', false);
     }
 
     public function test_noindex_page_is_removed_from_the_sitemap_and_marked_in_html(): void

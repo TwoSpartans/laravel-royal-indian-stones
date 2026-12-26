@@ -48,7 +48,7 @@
 <x-admin.layout :title="$isEdit ? $product->name : 'Add product'" description="Save keeps the changes in every tab together." :breadcrumbs="['Products' => route('admin.products.index')]">
   @push('head')
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-    <link href="{{ asset('assets/css/admin-editors.css') }}?v=1" rel="stylesheet">
+    <link href="{{ asset('assets/css/admin-editors.css') }}?v=2" rel="stylesheet">
     <script>
     document.documentElement.classList.add('has-panels');
     @if(! $errors->any())

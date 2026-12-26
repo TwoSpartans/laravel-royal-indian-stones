@@ -11,6 +11,7 @@ use App\Models\HomeSection;
 use App\Models\JournalMedia;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\Project;
@@ -77,6 +78,7 @@ final class SitemapRefresher
             Category::class => [SitemapGroup::Categories, SitemapGroup::Pages, SitemapGroup::Images],
             Page::class => [SitemapGroup::Pages, SitemapGroup::Images],
             Post::class => [SitemapGroup::Journal, SitemapGroup::Pages, SitemapGroup::Images],
+            PostAuthor::class => [SitemapGroup::Journal],
             HomeImage::class, Project::class => [SitemapGroup::Pages, SitemapGroup::Images],
             HomeSection::class, Faq::class => [SitemapGroup::Pages],
             default => [],

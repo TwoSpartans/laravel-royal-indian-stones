@@ -24,13 +24,14 @@ A scheduled article stays hidden until its time. The command `blogs:publish-sche
 
 ## Where the admin work lives
 
-The admin navigation group **Content** has four blog screens.
+The admin menu has the blog screens under **Website** and **Blog**.
 
 | Screen | Address | What it is for |
 | --- | --- | --- |
 | Blog | `/admin/posts` | Every article. Edit opens Studio. View opens the public page. Delete removes the article and its library photographs. |
-| Journal page | `/admin/journal` | The lead story on `/blog`, plus cover wording stored with the journal. |
-| Categories | `/admin/post-categories` | Topic names used by articles and by the public category filter. |
+| Blog page | `/admin/journal` | The texts, photos, stories and stones on `/blog`, with a live preview. |
+| Blog topics | `/admin/post-categories` | Topic names, descriptions, order, and whether a topic is shown. |
+| Blog authors | `/admin/post-authors` | The names, photographs and short biographies shown on stories. |
 | Comments | `/admin/comments` | Approve or delete reader comments. |
 
 The dashboard links to the blog list and shows recent articles. The header bell links to comments that are still waiting.
@@ -164,7 +165,7 @@ The left rail has three tabs.
 | Product Story | An H2, a paragraph, and a product spotlight |
 | Care Guide | An H2, a paragraph, an H3, a paragraph, and a call to action |
 
-### The eight blocks
+### The blocks
 
 `BlockRegistry` is the catalogue. The server refuses any other block type on save.
 
@@ -172,6 +173,9 @@ The left rail has three tabs.
 | --- | --- | --- |
 | Paragraph | Body text, with bold, italic, and links | A paragraph |
 | Heading | H2 or H3 | An `h2` or `h3`. An H1 in the body is rejected |
+| List | Bullet points or numbered steps | A `ul` or `ol` |
+| Quote | The words, and optionally who said them | A block quote with the name under it |
+| Video | A YouTube or Vimeo address, a title, and an optional caption | The player, loaded from YouTube’s no-cookie address or Vimeo. Any other address is refused |
 | Image | A library photograph, alt text or “decorative”, caption, credit | A figure. The file is loaded from `journal_media` by id |
 | Text and image | A heading, paragraphs, a photograph, alt text, caption, and image on the left or the right | Copy beside the photograph |
 | Gallery | Up to 12 photographs, each with its own alt text, shown as a grid or a carousel | Those pictures |
@@ -208,10 +212,12 @@ The right side has four tabs: **Content**, **Style**, **Advanced**, and **Checks
 - **SEO title**, 60 characters, falling back to the article title on the public page
 - **Meta description**, 160 characters, falling back to the excerpt
 - **Tags**, separated by commas
-- **Categories**, one checkbox per category
+- **Main topic**, shown on the story card and above the title, and **Also show under** for more topics
+- **Author**, from the Blog authors screen
+- **Publish date**, once the article has been published
 - **Featured image**, upload, replace, or remove, plus alt text
 
-The category list can show more than one tick. The server stores a single category: the first selected id. The public filter and the related-posts query use that one category.
+The first topic is the main one. A topic page lists every article that has the topic, main or not.
 
 Tags are trimmed, lowercased, cut at 40 characters, and stored unique.
 
@@ -288,6 +294,8 @@ Metadata limits on the way in: title 200, slug 200, excerpt 255, SEO title 60, m
 While the article is still an `untitled-article` draft, the first real title becomes the slug. Spaces and punctuation are turned into a normal slug. If that slug is taken, the server appends `-2`, `-3`, and so on.
 
 Once the article has been published, is currently published, or is scheduled, the slug no longer follows the title. It changes only when the admin edits the slug field. A colliding slug still gets a numeric suffix.
+
+When the address of a published article changes, the old address is kept in `post_redirects` and sends readers to the new one.
 
 ### Where a save is written
 
@@ -438,17 +446,21 @@ For a draft, conversion sets `content_source` to `studio`, stores the document, 
 
 Going back is `to: classic` on the same endpoint. It sets `content_source` to `classic` and redirects to the classic form. It does not delete `body_document`. A later conversion can restore that document with the “earlier Studio version” choice.
 
-## Categories
+## Topics
 
-`/admin/post-categories` is a short list. The description on the page is “Groups used by blog articles.”
+`/admin/post-categories` lists the topics with a name of up to 120 characters, an optional description of up to 300, a position, and **Show this topic on the blog**. The slug is built from the name, and saving a new name rebuilds it. Two topics cannot share a name.
 
-Adding a category requires a name of up to 120 characters. The slug is built from the name. Saving a new name rebuilds the slug. The table shows the name, an edit field, the number of articles, and delete.
+Delete removes the topic. Its articles stay on the blog.
 
-Delete removes the category. The confirm text says its articles stay on the blog. Article rows keep their own `post_category_id`. The draft table’s category column is set null when the category disappears.
+An article has one main topic and can have more. The public journal lists a topic only when it is switched on and has a published article. The filter is `/blog?category={slug}`. An unknown or switched-off topic is a 404.
 
-Studio loads every category into the Advanced tab, ordered by name. The public journal lists a category only when at least one published article uses it. The filter is ` /blog?category={slug}`. An unknown slug is a 404.
+`php artisan journal:set-up-topics` creates the first four topics and files the existing stories under them. `--dry-run` shows the result without saving. Stories that already have a topic are left alone.
 
-Related articles on a public post prefer the same category, then shared tags ordered by view count, then other published articles by view count. Up to four related and four recent articles are shown. A story already in Recent is not repeated in Related.
+**Keep reading** under a public article shows three stories: the same topic first, then shared tags, then the most read. **Latest stories** beside the article leaves out any story already on the page.
+
+## Authors
+
+`/admin/post-authors` holds a name, a role, a biography and a photograph. Each author with a published story has a page at `/blog/author/{slug}`. Royal Indian Stones is the company author. It signs every article without a named author and cannot be deleted. Deleting another author hands their articles to the company.
 
 ## Comments
 
@@ -458,44 +470,33 @@ A published article shows approved comments and a form: name, email, and comment
 
 Unapproved comments are never printed on the public article. The article query loads only `approved = true`.
 
-## The journal page in admin
+## The blog page in admin
 
-`/admin/journal` is not the article editor. It is the settings page for `/blog`. The public article list and the lead story are still made from published posts.
+`/admin/journal` changes the parts of `/blog`. The settings are on the left and a live preview is on the right. On narrow screens they are two tabs, **Edit** and **Preview**.
 
-Two tabs are on the page: **Cover** and **Featured story**. Save is **Save Journal Page**. **View public journal** opens `/blog`. **Preview** uses the journal editor’s own preview, built from published stories only. Hidden, future, and invented articles are left out.
+| Part | What the admin chooses |
+| --- | --- |
+| Cover | Texts, button, photograph and caption |
+| Topic buttons and search | Texts |
+| The Edit | Up to three stories. Empty places fill with the newest stories |
+| Shop row | On or off, texts, and up to eight stones. With none chosen, the newest four are shown |
+| People panel | On or off, texts, photograph, and a link to a page or a story |
+| A Closer Look | On or off, texts, and the topic its two stories come from |
+| All other stories | Texts |
 
-### Cover
+A text left empty goes back to the standard wording, except for lines marked optional. `SaveJournalPageRequest` holds the rules and messages. Hidden articles, hidden stones and the same story twice are refused on the server too.
 
-The cover panel stores the introduction fields: eyebrow (80), heading (80), italic line (80), and introduction (500). It also stores a share photograph, a caption, and a photograph description. The caption field says it is saved with the page and that the public journal does not print it.
+The preview is `/admin/journal/preview`. It shows unsaved changes to the editor only, is never cached, and is `noindex`. Saved changes show to visitors at once.
 
-The current public template, `resources/views/journal.blade.php`, renders the featured story and the story grid. It does not print the eyebrow, heading, italic line, or introduction. Those values stay on `journal_settings` and in the admin preview. The share photograph is the image used when a featured story has no picture of its own.
+No story appears twice on `/blog`. The remaining stories are listed 12 to a page. A part with nothing to show is left out. A search (`?q=`) and an empty topic are `noindex`.
 
-### Featured story
-
-This panel chooses the large story at the top of `/blog`.
-
-One slot is saved in `edit_post_ids`. The picker lists every article, and a hidden one is labelled “(hidden)”. The status line says which published story the public page will actually feature.
-
-Rules used by the public page:
-
-- If the chosen article is published, it is the feature.
-- A hidden choice is skipped.
-- An empty slot uses the latest published story that has a cover image, then the latest published story.
-- Search and category pages feature the first matching story on page 1 instead of this choice.
-
-**Use latest story** clears the slot.
-
-The public grid then lists other matching stories, 12 to a page, excluding the feature. Categories in the browse bar are those with at least one published article. A search (`?q=`) is `noindex`. An empty category result is `noindex`. The landing page and a category that has stories are indexable.
-
-Journal settings are cached under `journal.settings` until the row is saved.
-
-The home page is separate. It shows the three latest published articles. It does not use the featured-story slot.
+The home page row **From The Journal** shows the same three stories as The Edit. Its texts and switch are under **Home page → From the blog**. It stays hidden until a story is published.
 
 ## After the article is public
 
 `/{slug}` is rendered by `SiteController` only when the slug is not a static page. The article must pass the published scope. A mismatch of slug capitalisation redirects to the stored slug.
 
-The page shows the title as the only H1, the byline “By Royal Indian Stones”, the date, the featured image, then the body. A Studio article with visible document content renders `body_document` through `RichContentRenderer`. Any other article renders the classic HTML in `body`. Tags are printed under the body. Recent and related stories follow. Then approved comments and the comment form.
+The page shows the title as the only H1, the summary, the author, the date, the reading time, the featured image, then the body. A Studio article with visible document content renders `body_document` through `RichContentRenderer`. Any other article renders the classic HTML in `body`. Tags are printed under the body, then approved comments and the comment form. Latest stories, topics and a contact box sit beside the body. Keep reading and the shop row follow.
 
 Published articles are included in the XML sitemap. Drafts, scheduled articles, previews, and admin URLs are not.
 
@@ -507,8 +508,10 @@ Published articles are included in the XML sitemap. Drafts, scheduled articles, 
 | `post_drafts` | The unpublished revision of a live Studio article. One row per article. Republish deletes it. |
 | `journal_media` | Photographs uploaded inside Studio. |
 | `post_references` | Which block points at which stone or photograph. Rebuilt on save of an unpublished article, and on publish. |
-| `post_categories` | Topic names from the Categories screen. |
-| `journal_settings` | Cover copy and the featured-story id from the Journal page screen. |
+| `post_categories` | Topics from the Blog topics screen. |
+| `post_authors` | Names from the Blog authors screen. |
+| `post_redirects` | Old addresses of published articles. |
+| `journal_settings` | Everything chosen on the Blog page screen. |
 | `comments` | Reader comments. Public only after Approve. |
 
 `lock_version` starts at 1 and increases on Studio save, convert, and publish. It is the token that stops two tabs from silently overwriting each other.
@@ -524,10 +527,10 @@ Published articles are included in the XML sitemap. Drafts, scheduled articles, 
 | Templates and the 160–200 excerpt rule | `app/Services/BlogStudio/ArticleTemplates.php`, `app/Services/BlogStudio/ArticleExcerpt.php` |
 | Validation, quality, frames, public HTML | `app/Services/RichContent/` |
 | Studio interface | `resources/js/blog-studio/` |
-| Journal page admin | `app/Http/Controllers/Admin/JournalSettingController.php`, `resources/views/admin/journal/edit.blade.php` |
-| Public `/blog` | `app/Services/JournalIndex.php`, `resources/views/journal.blade.php` |
-| Public article | `app/Http/Controllers/SiteController.php`, `resources/views/post.blade.php` |
+| Blog page admin | `app/Http/Controllers/Admin/JournalSettingController.php`, `app/Http/Requests/SaveJournalPageRequest.php`, `resources/views/admin/journal/edit.blade.php`, `public/assets/js/journal-editor.js` |
+| Public `/blog` | `app/Services/JournalIndex.php`, `app/Services/JournalLanding.php`, `resources/views/journal.blade.php`, `resources/views/journal-stories.blade.php` |
+| Public article | `app/Services/JournalStory.php`, `resources/views/post.blade.php` |
 | Schedule command | `app/Console/Commands/PublishScheduledBlogs.php`, `routes/console.php` |
-| Tests | `tests/Feature/BlogStudioTest.php`, `tests/Feature/JournalPageTest.php` |
+| Tests | `tests/Feature/BlogStudioTest.php`, `tests/Feature/JournalPageTest.php`, `tests/Feature/JournalStoryTest.php`, `tests/Feature/JournalEditorTest.php`, `tests/Feature/JournalTopicsAndAuthorsTest.php` |
 
 `BLOG_REPLICATION_SPEC.md` and `public/assets/js/blog-studio.js` describe an earlier vanilla-JavaScript studio. The editor that ships now is the React application under `resources/js/blog-studio/`.

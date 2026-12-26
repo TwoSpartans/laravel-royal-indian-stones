@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['post_id', 'document', 'title', 'slug', 'excerpt', 'meta_title', 'meta_description', 'tags', 'featured_image_alt', 'image', 'post_category_id'])]
+#[Fillable(['post_id', 'document', 'title', 'slug', 'excerpt', 'meta_title', 'meta_description', 'tags', 'featured_image_alt', 'image', 'post_category_id', 'extra_category_ids', 'post_author_id', 'published_on'])]
 class PostDraft extends Model
 {
     public function post(): BelongsTo
@@ -19,6 +19,8 @@ class PostDraft extends Model
         return [
             'document' => 'array',
             'tags' => 'array',
+            'extra_category_ids' => 'array',
+            'published_on' => 'date',
         ];
     }
 }

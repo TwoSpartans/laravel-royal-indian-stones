@@ -1,134 +1,150 @@
 @extends('layouts.site')
 
+@php
+    $cover = $post->coverPath();
+    $summary = $post->cardExcerpt(400);
+    $showStudio = $post->isStudio()
+        && is_array($post->body_document)
+        && app(\App\Services\RichContent\QualityChecker::class)->hasVisibleContent($post->body_document);
+@endphp
+
 @section('content')
-<main id="main">
-  <section id="breadcrumbs" class="breadcrumbs">
-    <div class="container">
-      <div class="d-flex justify-content-between align-items-center">
-        <h2>Blogs</h2>
-      </div>
-    </div>
-  </section>
-  <div class="page-body">
-  <section id="blog" class="blog">
-    <div class="container">
-      <article class="entry entry-single">
-        <h1 class="entry-title">{{ $post->title }}</h1>
-        <div class="entry-meta">
-          <span>By Royal Indian Stones</span>
+<main id="main" class="journal">
+  <header @class(['journal-story-head', 'has-photo' => $cover !== null])>
+    <div class="container journal-story-head__inner">
+      <div class="journal-story-head__copy">
+        <x-journal.crumbs :trail="[...$trail, ['name' => $post->title, 'url' => $post->url()]]" />
+        @if($preview)
+          <p class="journal-story-head__preview">Preview. Visitors do not see this page.</p>
+        @endif
+        @if($topic)
+          <p class="journal-card__topic"><a href="{{ $topic->url() }}">{{ $topic->name }}</a></p>
+        @endif
+        <h1>{{ $post->title }}</h1>
+        @if($summary !== '')
+          <p class="journal-story-head__summary">{{ $summary }}</p>
+        @endif
+        <p class="journal-story-head__meta">
+          <span>By @if($post->author)<a href="{{ $post->author->url() }}" rel="author">{{ $post->author->name }}</a>@else{{ $post->authorName() }}@endif</span>
           @if($post->published_on)
-            <span aria-hidden="true"> · </span>
             <time datetime="{{ $post->published_on->toDateString() }}">{{ $post->published_on->format('j F Y') }}</time>
           @endif
+          <span>{{ $post->readingMinutes() }} min read</span>
+        </p>
+      </div>
+      @if($cover)
+        <div class="journal-story-head__photo">
+          <x-picture src="{{ $cover }}" alt="{{ $post->coverAlt() }}" loading="eager" fetchpriority="high" sizes="(max-width: 899px) calc(100vw - 24px), 48vw" />
         </div>
-        @if($post->image)
-          <div class="entry-img"><x-picture src="{{ $post->image }}" alt="{{ $post->featured_image_alt ?: $post->title }}" loading="eager" sizes="(max-width: 1440px) calc(100vw - 24px), 1416px" /></div>
-        @endif
-        @php
-          $showStudio = $post->isStudio()
-            && is_array($post->body_document)
-            && app(\App\Services\RichContent\QualityChecker::class)->hasVisibleContent($post->body_document);
-        @endphp
-        <div @class(['entry-content', 'rich-content' => $showStudio])>
-          @if($showStudio)
-            {!! app(\App\Services\RichContent\RichContentRenderer::class)->render($post) !!}
-          @else
-            {!! $post->body !!}
+      @endif
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div id="blog" class="blog">
+      <div class="container journal-read">
+        <article class="entry entry-single" aria-label="{{ $post->title }}">
+          <div @class(['entry-content', 'rich-content' => $showStudio])>
+            @if($showStudio)
+              {!! app(\App\Services\RichContent\RichContentRenderer::class)->render($post) !!}
+            @else
+              {!! $post->body !!}
+            @endif
+          </div>
+          @if(is_array($post->tags) && $post->tags !== [])
+            <ul class="journal-tags" aria-label="Tags">
+              @foreach($post->tags as $tag)
+                <li>#{{ $tag }}</li>
+              @endforeach
+            </ul>
           @endif
-        </div>
-        @if(is_array($post->tags) && $post->tags !== [])
-          <p class="entry-tags">
-            @foreach($post->tags as $tag)
-              <span>#{{ $tag }}</span>
-            @endforeach
-          </p>
-        @endif
-        <aside class="entry-stories">
-          <section aria-labelledby="recent-posts-title">
-            <h2 id="recent-posts-title">Recent posts</h2>
-            @if(($recent ?? collect())->isEmpty())
-              <p class="entry-stories-empty">No recent posts yet.</p>
-            @else
-              <ul class="entry-story-list">
-                @foreach($recent as $recentPost)
+          @unless($preview)
+            <section class="journal-comments" aria-labelledby="journal-comments-title">
+              @if($post->comments->isNotEmpty())
+                <h2>Comments</h2>
+                @foreach($post->comments as $comment)
+                  <p><strong>{{ $comment->name }}</strong><br>{{ $comment->body }}</p>
+                @endforeach
+              @endif
+              <form method="post" action="{{ route('comments.store', $post->slug) }}" class="quote-form">
+                @csrf
+                <h2 id="journal-comments-title">Leave a comment</h2>
+                <div class="form-grid">
+                  <div><label for="comment_name">Name</label><input id="comment_name" name="name" required maxlength="120" autocomplete="name" value="{{ old('name') }}"></div>
+                  <div><label for="comment_email">Email</label><input id="comment_email" name="email" type="email" required maxlength="254" autocomplete="email" value="{{ old('email') }}"></div>
+                  <div class="full-width"><label for="comment_body">Comment</label><textarea id="comment_body" name="body" rows="4" required minlength="5" maxlength="2000">{{ old('body') }}</textarea></div>
+                </div>
+                @if($errors->any())<p class="form-status is-error" role="alert">{{ $errors->first() }}</p>@endif
+                @if(session('comment_status'))<p class="form-status is-success" role="status">{{ session('comment_status') }}</p>@endif
+                <button class="ris-button" type="submit">Submit comment</button>
+              </form>
+            </section>
+          @endunless
+        </article>
+
+        <aside class="journal-side" aria-label="More from {{ \App\Models\JournalSetting::NAME }}">
+          @if($recent->isNotEmpty())
+            <section aria-labelledby="journal-latest-title">
+              <h2 id="journal-latest-title">Latest stories</h2>
+              <ul class="journal-side__stories">
+                @foreach($recent as $story)
                   <li>
-                    <a class="entry-story" href="{{ url('/'.$recentPost->slug) }}">
-                      @php
-                        $recentImage = str_replace('\\', '/', (string) $recentPost->image);
-                        $recentImage = $recentImage !== '' && ! str_contains($recentImage, '..') && is_file(public_path($recentImage)) ? $recentImage : null;
-                      @endphp
-                      @if($recentImage)
-                        <img src="{{ asset($recentImage) }}" alt="" width="112" height="84" loading="lazy" decoding="async">
+                    <a href="{{ $story->url() }}">
+                      @if($story->coverPath())
+                        <x-picture src="{{ $story->coverPath() }}" alt="" loading="lazy" sizes="120px" />
                       @else
-                        <span class="entry-story-mark" aria-hidden="true"></span>
+                        <span class="journal-card__mark" aria-hidden="true"><i class="bi bi-layers"></i></span>
                       @endif
-                      <span class="entry-story-copy">
-                        <span class="entry-story-title">{{ $recentPost->title }}</span>
-                        @if($recentPost->published_on)
-                          <time datetime="{{ $recentPost->published_on->toDateString() }}">{{ $recentPost->published_on->format('j M Y') }}</time>
+                      <span>
+                        <strong>{{ $story->title }}</strong>
+                        @if($story->published_on)
+                          <time datetime="{{ $story->published_on->toDateString() }}">{{ $story->published_on->format('j M Y') }}</time>
                         @endif
                       </span>
                     </a>
                   </li>
                 @endforeach
               </ul>
-            @endif
-          </section>
-          <section aria-labelledby="related-posts-title">
-            <h2 id="related-posts-title">Related blogs</h2>
-            @if(($related ?? collect())->isEmpty())
-              <p class="entry-stories-empty">No related blogs found.</p>
-            @else
-              <ul class="entry-story-list">
-                @foreach($related as $relatedPost)
-                  <li>
-                    <a class="entry-story" href="{{ url('/'.$relatedPost->slug) }}">
-                      @php
-                        $relatedImage = str_replace('\\', '/', (string) $relatedPost->image);
-                        $relatedImage = $relatedImage !== '' && ! str_contains($relatedImage, '..') && is_file(public_path($relatedImage)) ? $relatedImage : null;
-                      @endphp
-                      @if($relatedImage)
-                        <img src="{{ asset($relatedImage) }}" alt="" width="112" height="84" loading="lazy" decoding="async">
-                      @else
-                        <span class="entry-story-mark" aria-hidden="true"></span>
-                      @endif
-                      <span class="entry-story-copy">
-                        <span class="entry-story-title">{{ $relatedPost->title }}</span>
-                        @if($relatedPost->published_on)
-                          <time datetime="{{ $relatedPost->published_on->toDateString() }}">{{ $relatedPost->published_on->format('j M Y') }}</time>
-                        @endif
-                      </span>
-                    </a>
-                  </li>
+            </section>
+          @endif
+          @if($topics->isNotEmpty())
+            <section aria-labelledby="journal-topics-title">
+              <h2 id="journal-topics-title">Topics</h2>
+              <div class="journal-pills">
+                @foreach($topics as $item)
+                  <a href="{{ $item->url() }}">{{ $item->name }}</a>
                 @endforeach
-              </ul>
-            @endif
+              </div>
+            </section>
+          @endif
+          <section class="journal-side__contact" aria-labelledby="journal-contact-title">
+            <h2 id="journal-contact-title">Need stone for a project?</h2>
+            <p>Send us the stone, size and finish you need, and we will reply with a quotation.</p>
+            <a class="ris-button" href="{{ route('contact') }}">Request a quote</a>
           </section>
         </aside>
-        @unless($preview ?? false)
-        @if($post->comments->isNotEmpty())
-          <h2>Comments</h2>
-          @foreach($post->comments as $comment)
-            <p><strong>{{ $comment->name }}</strong><br>{{ $comment->body }}</p>
-          @endforeach
-        @endif
-        <h2>Leave a comment</h2>
-        <form method="post" action="{{ route('comments.store', $post->slug) }}" class="quote-form">
-          @csrf
-          <div class="form-grid">
-            <div><label for="comment_name">Name</label><input id="comment_name" name="name" required maxlength="120" value="{{ old('name') }}"></div>
-            <div><label for="comment_email">Email</label><input id="comment_email" name="email" type="email" required maxlength="254" value="{{ old('email') }}"></div>
-            <div class="full-width"><label for="comment_body">Comment</label><textarea id="comment_body" name="body" rows="4" required minlength="5" maxlength="2000">{{ old('body') }}</textarea></div>
-          </div>
-          @if($errors->any())<p class="form-status is-error">{{ $errors->first() }}</p>@endif
-          @if(session('comment_status'))<p class="form-status is-success">{{ session('comment_status') }}</p>@endif
-          <button class="ris-button" type="submit">Submit comment</button>
-        </form>
-        @endunless
-      </article>
+      </div>
     </div>
-  </section>
   </div>
+
+  @if($related->isNotEmpty())
+    <section class="journal-part" aria-labelledby="journal-related-title">
+      <div class="container">
+        <x-journal.heading id="journal-related-title" title="Keep reading">
+          <a class="journal-more" href="{{ url('/blog') }}">All stories <span aria-hidden="true">→</span></a>
+        </x-journal.heading>
+        <div class="journal-cards journal-cards--three">
+          @foreach($related as $story)
+            <x-journal.card :post="$story" />
+          @endforeach
+        </div>
+      </div>
+    </section>
+  @endif
+
+  @if($shop)
+    <x-journal.shop-row :shop="$shop" />
+  @endif
 </main>
 @endsection
 
@@ -137,7 +153,5 @@
 @endpush
 
 @push('head')
-@if(!empty($articleSchema))
-<script type="application/ld+json">{!! json_encode($articleSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
-@endif
+@include('partials.journal-head')
 @endpush

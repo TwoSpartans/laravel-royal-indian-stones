@@ -2,6 +2,7 @@ import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import type { ReactNodeViewProps } from '@tiptap/react';
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { leaveList } from './editorCommands';
 import { frameClasses } from './frameClasses';
 import { Icon } from './Icon';
 import { useMediaUrl, useProductCard, useProductName } from './mediaCache';
@@ -352,6 +353,123 @@ function CtaView({ node, selected }: ReactNodeViewProps) {
     </BlockChrome>
   );
 }
+
+function VideoView({ node, selected }: ReactNodeViewProps) {
+  const url = String(node.attrs.url ?? '').trim();
+  const title = String(node.attrs.title ?? '').trim();
+  const caption = String(node.attrs.caption ?? '').trim();
+
+  return (
+    <BlockChrome selected={selected} label="Video" frame={node.attrs.frame}>
+      <figure className="rich-video">
+        <div className="studio-video">
+          <Icon name="play" size={28} />
+          <span>{url === '' ? 'Paste a YouTube or Vimeo address in the Block settings.' : title || url}</span>
+        </div>
+        {caption !== '' ? <figcaption>{caption}</figcaption> : null}
+      </figure>
+    </BlockChrome>
+  );
+}
+
+export const StudioListItem = Node.create({
+  name: 'listItem',
+  content: 'inline*',
+  defining: true,
+  parseHTML() {
+    return [{ tag: 'li' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['li', mergeAttributes(HTMLAttributes), 0];
+  },
+});
+
+export const StudioList = Node.create({
+  name: 'list',
+  group: 'block',
+  content: 'listItem+',
+  defining: true,
+  addAttributes() {
+    return {
+      style: {
+        default: 'bullet',
+        parseHTML: (element: HTMLElement) => (element.tagName === 'OL' ? 'numbered' : 'bullet'),
+        rendered: false,
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'ul' }, { tag: 'ol' }];
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    return [node.attrs.style === 'numbered' ? 'ol' : 'ul', mergeAttributes(HTMLAttributes, { class: 'rich-list' }), 0];
+  },
+  addKeyboardShortcuts() {
+    return {
+      Enter: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        if ($from.parent.type.name !== 'listItem') {
+          return false;
+        }
+
+        return empty && $from.parent.content.size === 0 ? leaveList(editor) : editor.commands.splitBlock();
+      },
+      Backspace: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        if (!empty || $from.parent.type.name !== 'listItem' || $from.parentOffset !== 0 || $from.index(1) !== 0) {
+          return false;
+        }
+
+        return leaveList(editor);
+      },
+    };
+  },
+});
+
+export const StudioQuote = Node.create({
+  name: 'quote',
+  group: 'block',
+  content: 'inline*',
+  defining: true,
+  addAttributes() {
+    return {
+      source: {
+        default: null,
+        renderHTML: (attributes: { source?: string | null }) => (attributes.source ? { 'data-source': attributes.source } : {}),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'blockquote' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['blockquote', mergeAttributes(HTMLAttributes, { class: 'rich-quote' }), 0];
+  },
+});
+
+export const StudioVideo = Node.create({
+  name: 'video',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      nodeVersion: { default: 1 },
+      url: { default: '' },
+      title: { default: '' },
+      caption: { default: null },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-studio-video]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-studio-video': '' })];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(VideoView);
+  },
+});
 
 export const SplitSection = Node.create({
   name: 'splitSection',

@@ -175,14 +175,14 @@
     const image = photo.querySelector('[data-photo-image]');
     const empty = photo.querySelector('[data-photo-empty]');
     const note = photo.querySelector('[data-photo-note]');
-    const saved = image.getAttribute('src');
+    image.dataset.saved = image.getAttribute('src');
     let chosen = null;
     photo.querySelector('[data-photo-input]').addEventListener('change', (event) => {
       if (chosen) URL.revokeObjectURL(chosen);
       const file = event.target.files[0];
       chosen = file ? URL.createObjectURL(file) : null;
-      image.src = chosen || saved;
-      image.hidden = !(chosen || saved);
+      image.src = chosen || image.dataset.saved;
+      image.hidden = !(chosen || image.dataset.saved);
       empty.hidden = !image.hidden;
       note.textContent = file ? 'New photo chosen. It is used after you save.' : '';
     });

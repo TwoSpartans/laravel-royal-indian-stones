@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\OutreachController;
 use App\Http\Controllers\Admin\OutreachMentionController;
 use App\Http\Controllers\Admin\OutreachProfileController;
 use App\Http\Controllers\Admin\OutreachTopicController;
+use App\Http\Controllers\Admin\PostAuthorController;
 use App\Http\Controllers\Admin\PostCategoryController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ECatalogueController;
 use App\Http\Controllers\EnquiryController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\JournalAuthorController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\NewsletterUnsubscribeController;
 use App\Http\Controllers\RazorpayWebhookController;
@@ -109,12 +111,19 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::post('/post-categories', [PostCategoryController::class, 'store'])->name('post-categories.store');
     Route::put('/post-categories/{postCategory}', [PostCategoryController::class, 'update'])->name('post-categories.update');
     Route::delete('/post-categories/{postCategory}', [PostCategoryController::class, 'destroy'])->name('post-categories.destroy');
+    Route::get('/post-authors', [PostAuthorController::class, 'index'])->name('post-authors.index');
+    Route::post('/post-authors', [PostAuthorController::class, 'store'])->name('post-authors.store');
+    Route::put('/post-authors/{postAuthor}', [PostAuthorController::class, 'update'])->name('post-authors.update');
+    Route::delete('/post-authors/{postAuthor}', [PostAuthorController::class, 'destroy'])->name('post-authors.destroy');
     Route::get('/comments', [AdminCommentController::class, 'index'])->name('comments.index');
     Route::post('/comments/bulk', [AdminCommentController::class, 'bulk'])->name('comments.bulk');
     Route::post('/comments/{comment}/approve', [AdminCommentController::class, 'approve'])->name('comments.approve');
     Route::delete('/comments/{comment}', [AdminCommentController::class, 'destroy'])->name('comments.destroy');
     Route::get('/journal', [JournalSettingController::class, 'edit'])->name('journal.edit');
     Route::put('/journal', [JournalSettingController::class, 'update'])->name('journal.update');
+    Route::match(['get', 'post'], '/journal/preview', [JournalSettingController::class, 'preview'])->name('journal.preview');
+    Route::get('/journal/stories', [JournalSettingController::class, 'stories'])->name('journal.stories');
+    Route::get('/journal/products', [JournalSettingController::class, 'products'])->name('journal.products');
     Route::get('/home', [HomePageController::class, 'edit'])->name('home.edit');
     Route::put('/home/{section}', [HomePageController::class, 'update'])->where('section', 'hero|supplier|explore|stones|journal|enquiry')->name('home.update');
     Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
@@ -198,6 +207,7 @@ Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.x
 Route::get('/sitemap-{name}.xml', [SitemapController::class, 'show'])
     ->where('name', '[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*')
     ->name('sitemap.show');
+Route::get('/blog/author/{author:slug}', JournalAuthorController::class)->name('journal.author');
 Route::get('/blogs', function () {
     $query = request()->getQueryString();
 

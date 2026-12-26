@@ -18,7 +18,7 @@ use Illuminate\View\View;
 
 class PostController extends Controller
 {
-    private const SORTS = ['-date', 'date', 'title', '-title', 'comments', '-comments'];
+    private const SORTS = ['-date', 'date', 'title', '-title', 'comments', '-comments', 'views', '-views'];
 
     private const FILTERS = ['category', 'status'];
 
@@ -46,6 +46,7 @@ class PostController extends Controller
             ->orderBy(match ($list->sortKey()) {
                 'title' => 'title',
                 'comments' => 'comments_count',
+                'views' => 'view_count',
                 default => 'published_on',
             }, $list->direction())
             ->orderBy('title')

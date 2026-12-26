@@ -46,6 +46,13 @@ export function isDocumentEmpty(editor: Editor): boolean {
   return doc.childCount === 0 || (doc.childCount === 1 && isEmptyParagraph(doc.child(0)));
 }
 
+/**
+ * Where the first line of text begins inside a block. A list keeps its text one level deeper.
+ */
+function textStart(node: ProseMirrorNode): number {
+  return node.isTextblock ? 1 : 2;
+}
+
 function selectBlock(editor: Editor, start: number, node: ProseMirrorNode, textRange?: { from: number; to: number }) {
   const { tr } = editor.state;
   if (node.isAtom) {
@@ -53,7 +60,7 @@ function selectBlock(editor: Editor, start: number, node: ProseMirrorNode, textR
   } else if (textRange) {
     tr.setSelection(TextSelection.create(tr.doc, start + textRange.from, start + textRange.to));
   } else {
-    tr.setSelection(TextSelection.create(tr.doc, start + 1));
+    tr.setSelection(TextSelection.create(tr.doc, start + textStart(node)));
   }
   editor.view.dispatch(tr.scrollIntoView());
   editor.view.focus();
@@ -64,7 +71,7 @@ export function selectBlockAt(editor: Editor, index: number): void {
   if (!block) {
     return;
   }
-  selectBlock(editor, block.start, block.node, block.node.isAtom ? undefined : { from: 1, to: 1 });
+  selectBlock(editor, block.start, block.node);
 }
 
 export function selectBlockById(editor: Editor, blockId: string): boolean {
@@ -78,7 +85,7 @@ export function selectBlockById(editor: Editor, blockId: string): boolean {
   if (!found) {
     return false;
   }
-  selectBlock(editor, found.start, found.node, found.node.isAtom ? undefined : { from: 1, to: 1 });
+  selectBlock(editor, found.start, found.node);
 
   return true;
 }
@@ -131,7 +138,7 @@ export function duplicateBlock(editor: Editor): boolean {
   if (block.node.isAtom) {
     tr.setSelection(NodeSelection.create(tr.doc, insertAt));
   } else {
-    tr.setSelection(TextSelection.create(tr.doc, insertAt + block.node.nodeSize - 1));
+    tr.setSelection(TextSelection.create(tr.doc, insertAt + block.node.nodeSize - textStart(block.node)));
   }
   editor.view.dispatch(tr.scrollIntoView());
   editor.view.focus();
@@ -198,8 +205,106 @@ export function insertBlock(
 
     return;
   }
-  const textLength = inserted.isTextblock ? inserted.textContent.length : 0;
-  selectBlock(editor, from, inserted, inserted.isAtom ? undefined : { from: 1, to: 1 + textLength });
+  selectBlock(editor, from, inserted, inserted.isTextblock ? { from: 1, to: 1 + inserted.textContent.length } : undefined);
+}
+
+/**
+ * Turns the selected paragraphs into a list. Choosing the style a list already
+ * has turns its lines back into paragraphs.
+ */
+export function toggleList(editor: Editor, style: 'bullet' | 'numbered'): boolean {
+  const { state } = editor;
+  const { schema, doc, selection } = state;
+  const current = currentBlock(editor);
+  if (!current) {
+    return false;
+  }
+
+  if (current.node.type.name === 'list') {
+    if (current.node.attrs.style !== style) {
+      updateBlockAttrs(editor, current.start, { style });
+      editor.view.focus();
+
+      return true;
+    }
+
+    return listToParagraphs(editor);
+  }
+
+  const first = doc.resolve(selection.from).index(0);
+  const last = Math.max(first, doc.resolve(selection.to).index(0));
+  const lines: ProseMirrorNode[] = [];
+  for (let index = first; index <= last && index < doc.childCount; index += 1) {
+    const node = doc.child(index);
+    if (!node.isTextblock) {
+      return false;
+    }
+    lines.push(schema.nodes.listItem.create(null, node.content));
+  }
+  const from = blockStart(doc, first);
+  const to = blockStart(doc, last) + doc.child(Math.min(last, doc.childCount - 1)).nodeSize;
+  const list = schema.nodes.list.create({ style }, lines);
+  const tr = state.tr.replaceWith(from, to, list);
+  tr.setSelection(TextSelection.create(tr.doc, from + list.nodeSize - 2));
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.view.focus();
+
+  return true;
+}
+
+export function listToParagraphs(editor: Editor): boolean {
+  const block = currentBlock(editor);
+  if (!block || block.node.type.name !== 'list') {
+    return false;
+  }
+  const { state } = editor;
+  const line = state.selection.$from.index(1);
+  const paragraphs: ProseMirrorNode[] = [];
+  block.node.forEach((item) => paragraphs.push(state.schema.nodes.paragraph.create(null, item.content)));
+  const tr = state.tr.replaceWith(block.start, block.start + block.node.nodeSize, paragraphs);
+  const caret = paragraphs.slice(0, line).reduce((position, node) => position + node.nodeSize, block.start) + 1;
+  tr.setSelection(Selection.near(tr.doc.resolve(caret)));
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.view.focus();
+
+  return true;
+}
+
+/**
+ * Takes the line holding the caret out of its list and makes it a paragraph.
+ * Lines before and after it stay in lists of the same style.
+ */
+export function leaveList(editor: Editor): boolean {
+  const block = currentBlock(editor);
+  if (!block || block.node.type.name !== 'list') {
+    return false;
+  }
+  const { state } = editor;
+  const { list, paragraph } = state.schema.nodes;
+  const line = state.selection.$from.index(1);
+  const before: ProseMirrorNode[] = [];
+  const after: ProseMirrorNode[] = [];
+  block.node.forEach((item, _offset, index) => {
+    if (index < line) {
+      before.push(item);
+    } else if (index > line) {
+      after.push(item);
+    }
+  });
+  const pieces: ProseMirrorNode[] = [];
+  if (before.length > 0) {
+    pieces.push(list.create(block.node.attrs, before));
+  }
+  const caret = block.start + pieces.reduce((size, node) => size + node.nodeSize, 0) + 1;
+  pieces.push(paragraph.create(null, block.node.child(line).content));
+  if (after.length > 0) {
+    pieces.push(list.create({ ...block.node.attrs, blockId: before.length > 0 ? null : block.node.attrs.blockId }, after));
+  }
+  const tr = state.tr.replaceWith(block.start, block.start + block.node.nodeSize, pieces);
+  tr.setSelection(TextSelection.create(tr.doc, caret));
+  editor.view.dispatch(tr.scrollIntoView());
+
+  return true;
 }
 
 export function updateBlockAttrs(editor: Editor, start: number, attrs: Record<string, unknown>): void {
@@ -310,6 +415,15 @@ export function outlineFor(editor: Editor): OutlineItem[] {
         };
       });
       warning = warning || children.some((child) => child.warning);
+    } else if (node.type.name === 'video') {
+      label = String(node.attrs.title || 'Video');
+      warning = String(node.attrs.url ?? '').trim() === '';
+    } else if (node.type.name === 'list') {
+      label = node.firstChild?.textContent.trim() || 'List';
+      warning = text === '';
+    } else if (node.type.name === 'quote') {
+      label = text || 'Quote';
+      warning = text === '';
     } else if (node.type.name === 'heading') {
       label = text || 'Empty heading';
       warning = text === '';

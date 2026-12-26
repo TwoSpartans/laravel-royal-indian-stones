@@ -1671,3 +1671,37 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* Lists, quotes and videos */
+
+.studio-prose .rich-list {
+    padding-left: 1.5rem;
+}
+
+.studio-prose .rich-list li + li {
+    margin-top: 0.35rem;
+}
+
+.studio-prose .rich-quote[data-source]::after {
+    content: attr(data-source);
+    display: block;
+    margin-top: 0.5rem;
+    color: #6a645c;
+    font-size: 0.9375rem;
+    font-style: normal;
+}
+
+.studio-video {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    aspect-ratio: 16 / 9;
+    padding: 1rem;
+    border-radius: 12px;
+    background: #1c1916;
+    color: #fff;
+    text-align: center;
+    overflow-wrap: anywhere;
+}

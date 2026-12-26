@@ -9,6 +9,7 @@ use App\Models\HomeSection;
 use App\Models\JournalMedia;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\Project;
@@ -92,6 +93,7 @@ class AppServiceProvider extends ServiceProvider
             Category::class,
             Page::class,
             Post::class,
+            PostAuthor::class,
             HomeImage::class,
             HomeSection::class,
             Project::class,

@@ -1,7 +1,7 @@
 import { useEditorState, type Editor } from '@tiptap/react';
 import { NodeSelection } from '@tiptap/pm/state';
 import { useRef, useState, type MouseEvent } from 'react';
-import { currentBlock } from './editorCommands';
+import { currentBlock, listToParagraphs, toggleList } from './editorCommands';
 import { Icon } from './Icon';
 import type { BlockAction } from './Inspector';
 
@@ -29,6 +29,9 @@ export function Toolbar({ editor, onInsert, onBlockAction }: Props) {
         h2: instance.isActive('heading', { level: 2 }),
         h3: instance.isActive('heading', { level: 3 }),
         paragraph: instance.isActive('paragraph'),
+        bullets: instance.isActive('list', { style: 'bullet' }),
+        numbers: instance.isActive('list', { style: 'numbered' }),
+        quote: instance.isActive('quote'),
         atom,
         hasText: !instance.state.selection.empty,
         canUndo: instance.can().undo(),
@@ -42,6 +45,8 @@ export function Toolbar({ editor, onInsert, onBlockAction }: Props) {
   const [href, setHref] = useState('');
   const [linkError, setLinkError] = useState('');
   const linkInput = useRef<HTMLInputElement>(null);
+
+  const inList = state.bullets || state.numbers;
 
   const openLink = () => {
     setHref(String(editor.getAttributes('link').href ?? ''));
@@ -79,14 +84,23 @@ export function Toolbar({ editor, onInsert, onBlockAction }: Props) {
           </button>
         </div>
         <div className="studio-toolbar__group">
-          <button type="button" onMouseDown={keepSelection} disabled={state.atom} aria-pressed={state.paragraph} onClick={() => editor.chain().focus().setParagraph().run()}>
+          <button type="button" onMouseDown={keepSelection} disabled={state.atom} aria-pressed={state.paragraph} onClick={() => (inList ? listToParagraphs(editor) : editor.chain().focus().setParagraph().run())}>
             Text
           </button>
-          <button type="button" onMouseDown={keepSelection} disabled={state.atom} aria-pressed={state.h2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+          <button type="button" onMouseDown={keepSelection} disabled={state.atom || inList} aria-pressed={state.h2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
             H2
           </button>
-          <button type="button" onMouseDown={keepSelection} disabled={state.atom} aria-pressed={state.h3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
+          <button type="button" onMouseDown={keepSelection} disabled={state.atom || inList} aria-pressed={state.h3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
             H3
+          </button>
+          <button type="button" onMouseDown={keepSelection} disabled={state.atom} aria-pressed={state.bullets} onClick={() => toggleList(editor, 'bullet')} aria-label="Bullet list" title="Bullet list">
+            <Icon name="list" />
+          </button>
+          <button type="button" onMouseDown={keepSelection} disabled={state.atom} aria-pressed={state.numbers} onClick={() => toggleList(editor, 'numbered')} aria-label="Numbered list" title="Numbered list">
+            <Icon name="list-ordered" />
+          </button>
+          <button type="button" onMouseDown={keepSelection} disabled={state.atom || inList} aria-pressed={state.quote} onClick={() => editor.chain().focus().toggleNode('quote', 'paragraph').run()} aria-label="Quote" title="Quote">
+            <Icon name="quote" />
           </button>
         </div>
         <div className="studio-toolbar__group">

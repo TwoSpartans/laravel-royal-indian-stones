@@ -57,7 +57,7 @@ class AdminArticleListTest extends TestCase
         $this->put(route('admin.post-categories.update', $category), ['name' => 'Laying guides'])
             ->assertRedirect(route('admin.post-categories.index'));
         $this->put(route('admin.post-categories.update', $category), ['name' => 'News'])
-            ->assertSessionHasErrors(['name' => 'A blog category with this name already exists.']);
+            ->assertSessionHasErrors(['name' => 'A blog topic with this name already exists.']);
 
         $this->assertSame('Laying guides', $category->refresh()->name);
         $this->assertSame('laying-guides', $category->slug);

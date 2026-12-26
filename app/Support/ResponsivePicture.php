@@ -8,6 +8,7 @@ use App\Models\JournalMedia;
 use App\Models\JournalSetting;
 use App\Models\Page;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\ProductImage;
 use App\Models\Project;
 use Illuminate\Support\Facades\File;
@@ -198,6 +199,10 @@ class ResponsivePicture
                     $paths[] = $journal->{$column};
                 }
             }
+        }
+
+        if (Schema::hasTable('post_authors')) {
+            $paths = array_merge($paths, PostAuthor::query()->whereNotNull('photo')->pluck('photo')->all());
         }
 
         if (Schema::hasTable('home_images')) {

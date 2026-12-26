@@ -89,12 +89,15 @@ class DocumentValidator
         $sanitized = match ($type) {
             'paragraph' => ['type' => 'paragraph', 'content' => $this->inline($node['content'] ?? [], $errors)],
             'heading' => $this->heading($node, $errors),
+            'list' => $this->list($node, $errors),
+            'quote' => $this->quote($node, $errors),
             'image' => $this->image($node, $errors),
             'splitSection' => $this->splitSection($node, $errors),
             'productSpotlight' => $this->product($node, $errors),
             'workshopStory' => $this->workshop($node, $errors),
             'cta' => $this->cta($node, $errors),
             'gallery' => $this->gallery($node, $errors),
+            'video' => $this->video($node, $errors),
             'table' => $this->table($node, $errors),
             default => $this->reject($type, $errors),
         };
@@ -145,6 +148,64 @@ class DocumentValidator
             'type' => 'heading',
             'attrs' => ['level' => $level],
             'content' => $this->inline($node['content'] ?? [], $errors),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @param  list<string>  $errors
+     * @return array<string, mixed>
+     */
+    private function list(array $node, array &$errors): array
+    {
+        $items = [];
+        foreach (array_slice(is_array($node['content'] ?? null) ? $node['content'] : [], 0, 60) as $item) {
+            if (! is_array($item) || ($item['type'] ?? '') !== 'listItem') {
+                $errors[] = 'A list can only hold list lines.';
+
+                continue;
+            }
+            $items[] = ['type' => 'listItem', 'content' => $this->inline($item['content'] ?? [], $errors)];
+        }
+
+        return [
+            'type' => 'list',
+            'attrs' => ['style' => data_get($node, 'attrs.style') === 'numbered' ? 'numbered' : 'bullet'],
+            'content' => $items === [] ? [['type' => 'listItem', 'content' => []]] : $items,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @param  list<string>  $errors
+     * @return array<string, mixed>
+     */
+    private function quote(array $node, array &$errors): array
+    {
+        return [
+            'type' => 'quote',
+            'attrs' => ['source' => $this->nullable(data_get($node, 'attrs.source'), 140)],
+            'content' => $this->inline($node['content'] ?? [], $errors),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @param  list<string>  $errors
+     * @return array<string, mixed>
+     */
+    private function video(array $node, array &$errors): array
+    {
+        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
+        $this->forbid($attrs, ['html', 'src', 'style', 'onclick'], $errors, 'video');
+
+        return [
+            'type' => 'video',
+            'attrs' => [
+                'url' => $this->urls->sanitize(mb_substr((string) ($attrs['url'] ?? ''), 0, 300)),
+                'title' => $this->plain((string) ($attrs['title'] ?? ''), 140),
+                'caption' => $this->nullable($attrs['caption'] ?? null, 300),
+            ],
         ];
     }
 

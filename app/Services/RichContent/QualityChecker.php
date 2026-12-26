@@ -126,6 +126,8 @@ class QualityChecker
                 'workshopStory' => $this->workshopCheck($items, $index, $blockId, $attrs, $media),
                 'cta' => $this->ctaCheck($items, $index, $blockId, $attrs),
                 'table' => $this->tableCheck($items, $index, $blockId, $attrs),
+                'video' => $this->videoCheck($items, $index, $blockId, $attrs),
+                'list', 'quote' => $this->wordsCheck($items, $index, $blockId, $node),
                 default => null,
             };
         }
@@ -321,6 +323,54 @@ class QualityChecker
     }
 
     /**
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<string, mixed>  $attrs
+     */
+    private function videoCheck(array &$items, int $index, string $blockId, array $attrs): void
+    {
+        $state = 'ready';
+        $explanation = 'The video plays inside the article.';
+        if (VideoAddress::player($attrs['url'] ?? null) === null) {
+            $state = 'blocked';
+            $explanation = 'Paste the address of a YouTube or Vimeo video.';
+        } elseif (trim((string) ($attrs['title'] ?? '')) === '') {
+            $state = 'attention';
+            $explanation = 'Add a title, so people using a screen reader know what the video is.';
+        }
+        $items[] = $this->item('video-'.$blockId, $state, 'Media', 'Video', $explanation, $blockId, $index);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<string, mixed>  $node
+     */
+    private function wordsCheck(array &$items, int $index, string $blockId, array $node): void
+    {
+        if ($this->hasWords($node)) {
+            return;
+        }
+        $name = ($node['type'] ?? '') === 'list' ? 'List' : 'Quote';
+        $items[] = $this->item('words-'.$blockId, 'attention', 'Content', $name, 'This block is empty. Write in it, or delete it.', $blockId, $index);
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     */
+    private function hasWords(array $node): bool
+    {
+        if (trim((string) ($node['text'] ?? '')) !== '') {
+            return true;
+        }
+        foreach ((array) ($node['content'] ?? []) as $child) {
+            if (is_array($child) && $this->hasWords($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param  array<string, mixed>  $document
      */
     public function hasVisibleContent(array $document): bool
@@ -329,13 +379,8 @@ class QualityChecker
             if (! is_array($node)) {
                 continue;
             }
-            if (in_array($node['type'] ?? '', ['image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery', 'table'], true)) {
+            if (in_array($node['type'] ?? '', ['image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery', 'video', 'table'], true) || $this->hasWords($node)) {
                 return true;
-            }
-            foreach ((array) ($node['content'] ?? []) as $child) {
-                if (is_array($child) && trim((string) ($child['text'] ?? '')) !== '') {
-                    return true;
-                }
             }
         }
 

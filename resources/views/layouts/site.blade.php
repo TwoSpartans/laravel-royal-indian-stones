@@ -47,7 +47,7 @@
 <link href="{{ asset('assets/vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
 <link href="{{ asset('assets/vendor/boxicons/css/boxicons.min.css') }}" rel="stylesheet">
 <link href="{{ asset('assets/css/style.css') }}?v=4" rel="stylesheet">
-<link href="{{ asset('assets/css/article-blocks.css') }}?v=7" rel="stylesheet">
+<link href="{{ asset('assets/css/article-blocks.css') }}?v=9" rel="stylesheet">
 <link href="{{ asset('assets/css/improvements.css') }}?v=129" rel="stylesheet">
 @php
     $deferredStyles = [

@@ -223,9 +223,8 @@ class PublicSiteTest extends TestCase
         $home = $this->get('/');
         $home->assertOk()
             ->assertSee('Choosing sandstone for floors')
-            ->assertSee('Notes on Indian stone')
-            ->assertDontSee('From the journal')
-            ->assertSee('Read the blog')
+            ->assertSee('From The Journal')
+            ->assertSee('Read The Journal')
             ->assertDontSee('Unpublished quarry note')
             ->assertDontSee('Found a stone you like?')
             ->assertDontSee('class="enquiry-band"', false);

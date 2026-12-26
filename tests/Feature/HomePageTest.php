@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\HomeImage;
 use App\Models\HomeSection;
+use App\Models\JournalSetting;
+use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -506,7 +508,7 @@ class HomePageTest extends TestCase
             ->assertDontSee('Request a Quote stays on every slide')
             ->assertSee('name="copy[explore][heading]"', false)
             ->assertSee('name="title[stones][index-stone-wall-panel]"', false)
-            ->assertSee('Save journal')
+            ->assertSee('Save blog row')
             ->assertSee('Save closing band')
             ->assertDontSee('name="photo[supplier]', false)
             ->assertDontSee('OUR HERITAGE')
@@ -537,6 +539,41 @@ class HomePageTest extends TestCase
             ->assertDontSee('data-home-panel="hero" data-open="1"', false);
 
         $this->assertDatabaseCount('home_sections', 0);
+    }
+
+    public function test_blog_row_shows_the_same_stories_as_the_edit_and_hides_until_one_is_published(): void
+    {
+        $draft = $this->story('Draft story', ['is_published' => false, 'status' => 'draft']);
+        $this->get('/')->assertOk()->assertDontSee('From The Journal');
+
+        $draft->delete();
+        foreach (['First', 'Second', 'Third', 'Fourth'] as $index => $title) {
+            $stories[] = $this->story($title.' story', ['published_on' => '2024-05-0'.($index + 1)]);
+        }
+        JournalSetting::current()->update(['edit_post_ids' => [$stories[0]->id]]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('From The Journal')
+            ->assertSeeInOrder(['First story', 'Fourth story', 'Third story'])
+            ->assertDontSee('Second story')
+            ->assertSee('href="'.url('/blog').'">Read The Journal', false);
+    }
+
+    public function test_staff_can_change_the_words_of_the_blog_row_and_switch_it_off(): void
+    {
+        $this->story('Only story');
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)->put(route('admin.home.update', 'journal'), [
+            'copy' => ['journal' => ['is_enabled' => '1', 'heading' => 'Stories from the yard', 'body' => 'Read more.', 'button_label' => '']],
+        ])->assertRedirect(route('admin.home.edit'));
+        $this->get('/')->assertOk()->assertSee('Stories from the yard')->assertSee('Read more.')->assertSee('Read The Journal');
+
+        $this->actingAs($admin)->put(route('admin.home.update', 'journal'), [
+            'copy' => ['journal' => ['is_enabled' => '0', 'heading' => '', 'body' => '', 'button_label' => '']],
+        ])->assertRedirect(route('admin.home.edit'));
+        $this->get('/')->assertOk()->assertDontSee('journal-home', false)->assertDontSee('Only story');
     }
 
     public function test_opening_slide_words_appear_on_the_home_page(): void
@@ -806,6 +843,22 @@ class HomePageTest extends TestCase
             ->assertSee('Garden wall panels');
 
         $this->assertSame('/contact', HomeImage::query()->where('slot', 'index-stone-wall-panel')->value('link'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function story(string $title, array $overrides = []): Post
+    {
+        return Post::query()->create([
+            'slug' => str($title)->slug()->toString(),
+            'title' => $title,
+            'body' => '<p>Stone for a courtyard.</p>',
+            'is_published' => true,
+            'status' => 'published',
+            'published_on' => '2024-05-01',
+            ...$overrides,
+        ]);
     }
 
     private function sandstone(): void

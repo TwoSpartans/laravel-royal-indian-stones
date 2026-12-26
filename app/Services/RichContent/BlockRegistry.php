@@ -36,6 +36,22 @@ class BlockRegistry
                 'nodeVersion' => 1,
             ],
             [
+                'type' => 'list',
+                'name' => 'List',
+                'description' => 'Bullet points or numbered steps.',
+                'group' => 'Writing',
+                'icon' => 'fa-solid fa-list',
+                'nodeVersion' => 1,
+            ],
+            [
+                'type' => 'quote',
+                'name' => 'Quote',
+                'description' => 'Words somebody said, with an optional name.',
+                'group' => 'Writing',
+                'icon' => 'fa-solid fa-quote-left',
+                'nodeVersion' => 1,
+            ],
+            [
                 'type' => 'image',
                 'name' => 'Image',
                 'description' => 'A single photograph with context-specific alt text.',
@@ -84,6 +100,14 @@ class BlockRegistry
                 'nodeVersion' => 3,
             ],
             [
+                'type' => 'video',
+                'name' => 'Video',
+                'description' => 'A film from YouTube or Vimeo, played inside the article.',
+                'group' => 'Media',
+                'icon' => 'fa-solid fa-video',
+                'nodeVersion' => 1,
+            ],
+            [
                 'type' => 'table',
                 'name' => 'Table',
                 'description' => 'A heading, with a key on the left and a value on the right.',
@@ -99,7 +123,7 @@ class BlockRegistry
      */
     public function allowedNodeTypes(): array
     {
-        return ['doc', 'paragraph', 'heading', 'text', 'hardBreak', 'image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery', 'table'];
+        return ['doc', 'paragraph', 'heading', 'list', 'listItem', 'quote', 'text', 'hardBreak', 'image', 'splitSection', 'productSpotlight', 'workshopStory', 'cta', 'gallery', 'video', 'table'];
     }
 
     /**

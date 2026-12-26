@@ -3,14 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Models\Post;
+use App\Models\JournalSetting;
+use App\Services\JournalLanding;
 use App\Support\HomeContent;
 use App\Support\ResponsivePicture;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function __invoke(HomeContent $content, ResponsivePicture $pictures): View
+    public function __invoke(HomeContent $content, ResponsivePicture $pictures, JournalLanding $journal): View
     {
         $categories = Category::query()->orderBy('position')->get();
         $slides = $content->hero();
@@ -25,7 +26,7 @@ class HomeController extends Controller
             'stonesCopy' => $content->copy('stones'),
             'stones' => $content->stones(),
             'journalCopy' => $content->copy('journal'),
-            'posts' => Post::query()->published()->with('postCategory')->orderByDesc('published_on')->orderBy('title')->limit(3)->get(),
+            'posts' => $content->isShown('journal') ? $journal->edit(JournalSetting::current()) : collect(),
             'active' => 'home',
             'title' => 'Indian natural stone | Royal Indian Stones',
             'description' => 'Discover sandstone, granite, marble and more for architecture, interiors and outdoor projects.',

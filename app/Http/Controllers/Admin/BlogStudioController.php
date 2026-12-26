@@ -5,17 +5,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\JournalMedia;
 use App\Models\Post;
+use App\Models\PostAuthor;
 use App\Models\PostCategory;
 use App\Models\Product;
 use App\Services\BlogStudio\ArticleExcerpt;
 use App\Services\BlogStudio\ArticleTemplates;
 use App\Services\BlogStudio\StudioDocumentService;
+use App\Services\JournalStory;
 use App\Services\RichContent\BlockFrame;
 use App\Services\RichContent\BlockRegistry;
 use App\Services\RichContent\DocumentValidator;
 use App\Services\RichContent\QualityChecker;
 use App\Services\RichContent\RichContentRenderer;
-use App\Support\ArticleReadingLists;
 use App\Support\ResponsivePicture;
 use App\Support\ServedUpload;
 use Illuminate\Http\JsonResponse;
@@ -66,6 +67,7 @@ class BlogStudioController extends Controller
             'is_published' => false,
             'body_document' => $this->validator->emptyDocument(),
             'lock_version' => 1,
+            'post_author_id' => PostAuthor::company()?->id,
         ]);
 
         return redirect()->route('admin.posts.studio', $post);
@@ -118,7 +120,9 @@ class BlogStudioController extends Controller
                     'metaTitle' => (string) ($qualityPost->meta_title ?: ''),
                     'metaDescription' => (string) ($qualityPost->meta_description ?: ''),
                     'tags' => array_values($qualityPost->tags ?? []),
-                    'categoryIds' => $qualityPost->post_category_id ? [(int) $qualityPost->post_category_id] : [],
+                    'categoryIds' => $this->topicIds($qualityPost),
+                    'authorId' => $qualityPost->post_author_id,
+                    'publishedOn' => $qualityPost->published_on?->toDateString(),
                     'previewUrl' => route('admin.posts.preview', $post),
                     'publicUrl' => url('/'.$post->slug),
                 ],
@@ -127,11 +131,15 @@ class BlogStudioController extends Controller
                 'quality' => $this->quality->check($qualityPost, is_array($document) ? $document : $this->validator->emptyDocument()),
                 'media' => $this->mediaPayload($document),
                 'products' => [],
-                'categories' => PostCategory::query()->orderBy('name')->get()->map(fn (PostCategory $category): array => [
+                'categories' => PostCategory::query()->orderBy('position')->orderBy('name')->get()->map(fn (PostCategory $category): array => [
                     'id' => $category->id,
                     'name' => $category->name,
                     'slug' => $category->slug,
-                    'isActive' => true,
+                    'isActive' => $category->is_active,
+                ])->all(),
+                'authors' => PostAuthor::query()->orderBy('name')->get()->map(fn (PostAuthor $author): array => [
+                    'id' => $author->id,
+                    'name' => $author->name,
                 ])->all(),
                 'blocks' => $this->registry->blocks(),
                 'templates' => $this->templates->all(),
@@ -143,6 +151,7 @@ class BlogStudioController extends Controller
                 'excerptRules' => ArticleExcerpt::clientRules(),
                 'timezone' => [
                     'label' => (string) config('app.display_timezone_label'),
+                    'today' => now()->toDateString(),
                     'nowInput' => now()->timezone((string) config('app.display_timezone'))->format('Y-m-d\TH:i'),
                 ],
                 'permissions' => [
@@ -206,43 +215,15 @@ class BlogStudioController extends Controller
         ]);
     }
 
-    public function previewPage(Post $post): Response
+    public function previewPage(Post $post, JournalStory $stories): Response
     {
         $post->load('draft');
-        $source = $post->isLive() && $post->draft ? $post->draft : null;
-        $article = $post->replicate();
-        $article->id = $post->id;
-        $article->exists = true;
-        if ($source !== null) {
-            $article->title = $source->title;
-            $article->summary = $source->excerpt;
-            $article->meta_description = $source->meta_description;
-            $article->featured_image_alt = $source->featured_image_alt;
-            $article->image = $source->image;
-            $article->post_category_id = $source->post_category_id;
-            $article->tags = $source->tags;
-            $article->body_document = $source->document;
+        $article = $post->draft ? $this->studio->previewPost($post, $post->draft) : $post;
+        if ($post->isLive() && $post->draft) {
+            $article->body_document = $post->draft->document;
         }
-        $article->title = '[Preview] '.$article->title;
-        $article->setRelation('comments', collect());
-        $article->setRelation('postCategory', $post->postCategory);
-        $lists = ArticleReadingLists::forArticle($article);
 
-        return response()
-            ->view('post', [
-                'post' => $article,
-                'related' => $lists['related'],
-                'recent' => $lists['recent'],
-                'preview' => true,
-                'active' => 'blog',
-                'title' => $article->title.' | Royal Indian Stones',
-                'description' => $article->meta_description ?: $article->summary,
-                'robots' => 'noindex, nofollow',
-                'ogType' => 'article',
-                'canonical' => url('/'.$post->slug),
-                'shareImage' => $article->image ? asset($article->image) : null,
-                'articleSchema' => null,
-            ])
+        return response($stories->page($article, true))
             ->header('Cache-Control', 'private, no-store')
             ->header('X-Robots-Tag', 'noindex, nofollow');
     }
@@ -438,6 +419,20 @@ class BlogStudioController extends Controller
         return is_array($block)
             && ($block['type'] ?? '') === 'paragraph'
             && (($block['content'] ?? []) === []);
+    }
+
+    /**
+     * The main topic first, then the extra topics.
+     *
+     * @return list<int>
+     */
+    private function topicIds(Post $post): array
+    {
+        if ($post->post_category_id === null) {
+            return [];
+        }
+
+        return [(int) $post->post_category_id, ...$post->extraCategories->modelKeys()];
     }
 
     private function placeholderSlug(): string

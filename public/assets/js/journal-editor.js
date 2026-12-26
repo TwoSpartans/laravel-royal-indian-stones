@@ -1,1756 +1,510 @@
-(function () {
-  var root = document.querySelector('[data-journal-studio]');
-  var form = document.getElementById('journal-settings');
-  if (!root || !form) {
-    return;
-  }
+/* The blog page editor: live preview, choosing stories and stones, and saving without leaving the page. */
+(() => {
+  const root = document.querySelector('[data-journal-editor]');
+  if (!root) return;
 
-  var allowed = ['cover', 'featured'];
-  var sectionAliases = { edit: 'featured', overview: 'cover', closer: 'cover', maker: 'cover' };
+  const form = root.querySelector('[data-journal-form]');
+  const note = form.querySelector('[data-save-note]');
+  const saveButton = form.querySelector('button[type="submit"]');
+  const preview = root.querySelector('[data-preview]');
+  const stage = root.querySelector('[data-preview-stage]');
+  const frame = root.querySelector('[data-preview-frame]');
+  const previewNote = root.querySelector('[data-preview-note]');
+  const chooser = document.getElementById('journal-chooser');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const photoTargets = { cover: '[data-part="cover"] picture', maker_photo: '[data-part="people"] picture' };
 
-  function normalizeSection(key) {
-    if (sectionAliases[key]) {
-      return sectionAliases[key];
-    }
-    if (allowed.indexOf(key) === -1) {
-      return 'cover';
-    }
-    return key;
-  }
-  var panels = Array.prototype.slice.call(root.querySelectorAll('[data-journal-panel]'));
-  var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-section-tab]'));
-  var fields = Array.prototype.slice.call(root.querySelectorAll('.journal-main input, .journal-main textarea, .journal-main select'));
-  var discardButton = root.querySelector('[data-discard]');
-  var submitting = false;
-  var modes = {
-    loaded: { icon: 'bi-check-circle', label: 'All changes saved', className: 'is-saved' },
-    saved: { icon: 'bi-check-circle', label: 'All changes saved', className: 'is-saved' },
-    dirty: { icon: 'bi-exclamation-circle', label: 'Unsaved changes', className: 'is-dirty' },
-    error: { icon: 'bi-exclamation-circle', label: 'Check the highlighted fields', className: 'is-error' },
-    saving: { icon: 'bi-arrow-repeat', label: 'Saving…', className: 'is-saving' }
+  /* ---------- Saved or not ---------- */
+  const isUpload = (name) => name in photoTargets;
+  const entries = (withPhotos = true) => [...new FormData(form).entries()]
+    .filter(([name, value]) => name !== '_token' && name !== '_method' && (value instanceof File ? withPhotos && value.size > 0 : withPhotos || !name.startsWith('remove_')))
+    .map(([name, value]) => [name, value instanceof File ? `${value.name}:${value.size}:${value.lastModified}` : value]);
+  const state = () => JSON.stringify(entries());
+  let saved = null;
+  let saving = false;
+
+  const say = (text, tone) => {
+    note.textContent = text;
+    note.className = `ap-save-note is-${tone}`;
   };
-  var preview = { cards: {}, order: [], fallbackId: null, storyLimit: 3 };
-  var payload = document.getElementById('journal-preview-data');
-  if (payload) {
-    try {
-      var parsed = JSON.parse(payload.textContent || '');
-      if (parsed && typeof parsed === 'object') {
-        preview = parsed;
-      }
-    } catch (error) {}
-  }
-
-  function text(value) {
-    return value == null ? '' : String(value);
-  }
-
-  function safeUrl(value) {
-    var url = text(value);
-    if (url.indexOf('https://') === 0 || url.indexOf('http://') === 0 || url.indexOf('/') === 0) {
-      return url;
-    }
-    return '';
-  }
-
-  function fieldToken(field) {
-    if (field.type === 'file') {
-      var file = field.files && field.files[0];
-      return file ? file.name + ':' + file.size + ':' + file.lastModified : '';
-    }
-    if (field.type === 'checkbox' || field.type === 'radio') {
-      return field.checked ? '1' : '0';
-    }
-    return field.value;
-  }
-
-  fields.forEach(function (field) {
-    field.dataset.journalInitial = fieldToken(field);
+  const isDirty = () => state() !== saved;
+  const showState = () => {
+    if (saving) return;
+    if (isDirty()) say('Unsaved changes', 'dirty');
+    else say('All changes are saved', 'saved');
+  };
+  window.addEventListener('beforeunload', (event) => {
+    if (saving || isDirty()) event.preventDefault();
   });
 
-  function panelDirty(name) {
-    var panel = root.querySelector('[data-journal-panel="' + name + '"]');
-    if (!panel) {
-      return false;
-    }
-    return Array.prototype.some.call(panel.querySelectorAll('input, textarea, select'), function (field) {
-      return fieldToken(field) !== field.dataset.journalInitial;
+  /* ---------- Edit and Preview tabs on narrow screens ---------- */
+  const tabs = [...root.querySelectorAll('[data-view-tab]')];
+  const showView = (view) => {
+    root.dataset.view = view;
+    tabs.forEach((tab) => {
+      const chosen = tab.dataset.viewTab === view;
+      tab.setAttribute('aria-selected', String(chosen));
+      tab.tabIndex = chosen ? 0 : -1;
     });
-  }
-
-  function isDirty() {
-    return allowed.some(panelDirty);
-  }
-
-  function setMode(mode) {
-    var state = root.querySelector('[data-save-state]');
-    var icon = root.querySelector('[data-save-icon]');
-    var label = root.querySelector('[data-save-label]');
-    var choice = modes[mode];
-    if (!state || !choice) {
-      return;
-    }
-    state.classList.remove('is-saved', 'is-dirty', 'is-error', 'is-saving');
-    state.classList.add(choice.className);
-    if (label) {
-      label.textContent = choice.label;
-    }
-    if (icon) {
-      icon.className = 'bi ' + choice.icon;
-    }
-  }
-
-  function setPreviewMode(dirty) {
-    var node = root.querySelector('[data-preview-mode]');
-    if (!node) {
-      return;
-    }
-    if (root.dataset.saveMode === 'error' && !dirty) {
-      node.textContent = 'Showing what you typed. It has not been saved.';
-      return;
-    }
-    node.textContent = dirty
-      ? 'Showing your changes. Visitors see them after you save.'
-      : 'Showing the saved page.';
-  }
-
-  function updateDirty() {
-    var dirty = false;
-    allowed.forEach(function (name) {
-      var changed = panelDirty(name);
-      var tab = root.querySelector('[data-section-tab="' + name + '"]');
-      if (tab) {
-        if (changed) {
-          tab.dataset.dirty = '1';
-        } else {
-          delete tab.dataset.dirty;
-        }
-      }
-      if (changed) {
-        dirty = true;
-      }
-    });
-    if (submitting) {
-      setMode('saving');
-    } else if (dirty) {
-      setMode('dirty');
-    } else {
-      setMode(root.dataset.saveMode === 'error' || root.dataset.saveMode === 'saved' ? root.dataset.saveMode : 'loaded');
-    }
-    if (discardButton) {
-      discardButton.disabled = submitting || !dirty;
-    }
-    setPreviewMode(dirty);
-    return dirty;
-  }
-
-  function showSection(key, focusTab) {
-    key = normalizeSection(key);
-    document.documentElement.dataset.journalSection = key;
-    panels.forEach(function (panel) {
-      panel.classList.toggle('is-open', panel.dataset.journalPanel === key);
-    });
-    var selectedTab = null;
-    tabs.forEach(function (tab) {
-      var selected = tab.dataset.sectionTab === key;
-      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-      tab.tabIndex = selected ? 0 : -1;
-      if (selected) {
-        selectedTab = tab;
-      }
-    });
-    if (typeof renderEditPreview === 'function') {
-      renderEditPreview();
-    }
-    if (typeof renderCloserPreview === 'function') {
-      renderCloserPreview();
-    }
-    if (focusTab && selectedTab) {
-      selectedTab.focus();
-    }
-    if (window.history && window.history.replaceState && location.hash !== '#' + key) {
-      window.history.replaceState(null, '', '#' + key);
-    }
-  }
-
-  function setNodeText(selector, value) {
-    var node = root.querySelector(selector);
-    if (node) {
-      node.textContent = value;
-    }
-  }
-
-  function syncCopy() {
-    setNodeText('[data-preview-eyebrow]', document.getElementById('eyebrow') ? document.getElementById('eyebrow').value : '');
-    setNodeText('[data-preview-lead]', document.getElementById('heading_lead') ? document.getElementById('heading_lead').value : '');
-    setNodeText('[data-preview-emphasis]', document.getElementById('heading_emphasis') ? document.getElementById('heading_emphasis').value : '');
-    setNodeText('[data-preview-intro]', document.getElementById('introduction') ? document.getElementById('introduction').value : '');
-  }
-
-  function card(id) {
-    if (id == null || !preview.cards) {
-      return null;
-    }
-    return preview.cards[String(id)] || null;
-  }
-
-  function featuredId() {
-    var seen = [];
-    Array.prototype.forEach.call(form.querySelectorAll('[name="edit_posts[]"]'), function (select) {
-      var id = parseInt(select.value, 10);
-      if (id > 0 && seen.indexOf(id) === -1) {
-        seen.push(id);
-      }
-    });
-    for (var index = 0; index < seen.length; index += 1) {
-      if (card(seen[index])) {
-        return seen[index];
-      }
-    }
-    return preview.fallbackId == null ? null : preview.fallbackId;
-  }
-
-  function photo(parent, item, feature) {
-    if (item.image && safeUrl(item.image)) {
-      var image = document.createElement('img');
-      image.src = safeUrl(item.image);
-      image.alt = feature || !item.decorative ? text(item.alt) : '';
-      parent.appendChild(image);
-      return;
-    }
-    var note = document.createElement('p');
-    note.className = 'journal-preview-nophoto';
-    note.textContent = feature ? 'No photograph on this story.' : 'No photo';
-    parent.appendChild(note);
-  }
-
-  function storyLink(item, feature) {
-    var href = safeUrl(item.url);
-    var link = document.createElement(href ? 'a' : 'div');
-    if (href) {
-      link.href = href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    }
-    link.className = feature ? 'journal-preview-feature-link' : '';
-    var media = document.createElement('div');
-    media.className = feature ? 'journal-preview-feature-media' : 'journal-preview-story-media';
-    photo(media, item, feature);
-    link.appendChild(media);
-    var copy = document.createElement(feature ? 'div' : 'div');
-    if (feature) {
-      copy.className = 'journal-preview-feature-copy';
-      var kicker = document.createElement('p');
-      kicker.className = 'journal-preview-kicker';
-      kicker.appendChild(document.createTextNode('Featured story'));
-      if (item.category) {
-        var separator = document.createElement('span');
-        separator.setAttribute('aria-hidden', 'true');
-        separator.textContent = ' / ';
-        kicker.appendChild(separator);
-        kicker.appendChild(document.createTextNode(text(item.category)));
-      }
-      copy.appendChild(kicker);
-    }
-    var title = document.createElement(feature ? 'h3' : 'h4');
-    title.className = feature ? 'journal-preview-feature-title' : 'journal-preview-story-title';
-    title.textContent = text(item.title);
-    var summary = null;
-    if (text(item.summary) !== '') {
-      summary = document.createElement('p');
-      summary.className = 'journal-preview-summary';
-      summary.textContent = text(item.summary);
-    }
-    var meta = document.createElement('p');
-    meta.className = 'journal-preview-meta';
-    meta.textContent = text(item.minutes) + ' min read';
-    if (feature) {
-      copy.appendChild(title);
-      if (summary) {
-        copy.appendChild(summary);
-      }
-      copy.appendChild(meta);
-      var button = document.createElement('span');
-      button.className = 'journal-preview-button';
-      button.textContent = 'Read the story';
-      copy.appendChild(button);
-      link.appendChild(copy);
-      return link;
-    }
-    link.appendChild(title);
-    if (summary) {
-      link.appendChild(summary);
-    }
-    link.appendChild(meta);
-    return link;
-  }
-
-  function renderStories() {
-    var feature = root.querySelector('[data-preview-feature]');
-    var list = root.querySelector('[data-preview-stories]');
-    if (!feature || !list) {
-      return;
-    }
-    var chosen = featuredId();
-    var featureCard = card(chosen);
-    feature.replaceChildren();
-    if (!featureCard) {
-      var empty = document.createElement('p');
-      empty.className = 'journal-preview-nophoto';
-      empty.textContent = 'No published story to feature.';
-      feature.appendChild(empty);
-    } else {
-      feature.appendChild(storyLink(featureCard, true));
-    }
-    list.replaceChildren();
-    var shown = 0;
-    var limit = preview.storyLimit || 3;
-    var order = Array.isArray(preview.order) ? preview.order : [];
-    var remaining = 0;
-    order.forEach(function (id) {
-      if (Number(id) === Number(chosen) || !card(id)) {
-        return;
-      }
-      remaining += 1;
-      if (shown >= limit) {
-        return;
-      }
-      var article = document.createElement('article');
-      article.className = 'journal-preview-story';
-      article.appendChild(storyLink(card(id), false));
-      list.appendChild(article);
-      shown += 1;
-    });
-    var more = Math.max(0, remaining - shown);
-    var moreNode = root.querySelector('[data-preview-more]');
-    if (moreNode) {
-      moreNode.hidden = more < 1;
-      moreNode.textContent = more === 1
-        ? '1 more published story is on the public page.'
-        : more + ' more published stories are on the public page.';
-    }
-    var none = root.querySelector('[data-preview-none]');
-    if (none) {
-      none.hidden = shown > 0;
-    }
-    renderFeaturedStatus();
-  }
-
-  function renderFeaturedStatus() {
-    var node = root.querySelector('[data-featured-resolved]');
-    if (!node) {
-      return;
-    }
-    var id = featuredId();
-    var item = card(id);
-    if (!item) {
-      node.textContent = 'No published story is available to feature.';
-      return;
-    }
-    var select = document.getElementById('edit-post-0');
-    var explicit = select ? card(parseInt(select.value, 10)) : null;
-    if (explicit && explicit.id === item.id) {
-      node.textContent = 'The public journal features “' + text(item.title) + '”.';
-      return;
-    }
-    node.textContent = 'The public journal features “' + text(item.title) + '”. A blank or hidden choice uses the latest published story that has a photograph.';
-  }
-
-  root.addEventListener('click', function (event) {
-    var trigger = event.target.closest('[data-section-jump], [data-section-tab]');
-    if (!trigger || !root.contains(trigger)) {
-      return;
-    }
-    var key = trigger.dataset.sectionJump || trigger.dataset.sectionTab;
-    if (!key) {
-      return;
-    }
-    showSection(key, trigger.hasAttribute('data-section-jump'));
-  });
-
-  var nav = root.querySelector('[data-section-nav]');
-  if (nav) {
-    nav.addEventListener('keydown', function (event) {
-      var keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
-      if (keys.indexOf(event.key) === -1) {
-        return;
-      }
-      var current = tabs.indexOf(document.activeElement);
-      if (current === -1) {
-        return;
-      }
+    fit();
+    if (view === 'preview') scrollToPart(currentPart);
+  };
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => showView(tab.dataset.viewTab));
+    tab.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
-      var next = current;
-      if (event.key === 'ArrowRight') {
-        next = (current + 1) % tabs.length;
-      }
-      if (event.key === 'ArrowLeft') {
-        next = (current - 1 + tabs.length) % tabs.length;
-      }
-      if (event.key === 'Home') {
-        next = 0;
-      }
-      if (event.key === 'End') {
-        next = tabs.length - 1;
-      }
-      tabs[next].focus();
-      showSection(tabs[next].dataset.sectionTab, false);
-    });
-  }
-
-  root.addEventListener('input', function (event) {
-    updateDirty();
-    if (!event.target) {
-      return;
-    }
-    if (event.target.name === 'eyebrow' || event.target.name === 'heading_lead' || event.target.name === 'heading_emphasis' || event.target.name === 'introduction') {
-      syncCopy();
-    }
-    if (event.target.name === 'edit_kicker' || event.target.name === 'edit_heading') {
-      renderEditPreview();
-    }
-    if (event.target.name === 'closer_kicker' || event.target.name === 'closer_heading') {
-      renderCloserPreview();
-    }
-    if (event.target.name === 'maker_path' || event.target.name === 'maker_heading' || event.target.name === 'maker_body' || event.target.name === 'maker_eyebrow' || event.target.name === 'maker_label' || event.target.name === 'maker_image_alt') {
-      renderMakerPreview();
-    }
-  });
-
-  root.addEventListener('change', function (event) {
-    updateDirty();
-    if (event.target && (event.target.name === 'edit_posts[]' || event.target.name === 'closer_posts[]')) {
-      renderStories();
-      renderSlot(event.target);
-      renderEditPreview();
-      renderCloserPreview();
-      if (event.target.name === 'edit_posts[]') {
-        closerSelects().forEach(renderSlot);
-      }
-    }
-    if (event.target && (event.target.name === 'maker_post_id' || event.target.name === 'remove_maker_image')) {
-      renderMakerFace();
-      paintMakerMode();
-      renderMakerPreview();
-    }
-  });
-
-  form.addEventListener('invalid', function (event) {
-    var field = event.target;
-    if (!field || !field.closest) {
-      return;
-    }
-    var panel = field.closest('[data-journal-panel]');
-    if (panel && panel.dataset.journalPanel) {
-      showSection(panel.dataset.journalPanel, false);
-    }
-    setMode('error');
-  }, true);
-
-  form.addEventListener('submit', function (event) {
-    var invalid = form.querySelector('input:invalid, textarea:invalid, select:invalid');
-    if (invalid) {
-      event.preventDefault();
-      var panel = invalid.closest('[data-journal-panel]');
-      if (panel && panel.dataset.journalPanel) {
-        showSection(panel.dataset.journalPanel, false);
-      }
-      invalid.focus();
-      if (typeof invalid.reportValidity === 'function') {
-        invalid.reportValidity();
-      }
-      setMode('error');
-      return;
-    }
-    submitting = true;
-    form.setAttribute('aria-busy', 'true');
-    setMode('saving');
-    discardButton.disabled = true;
-    var buttons = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"]'));
-    document.querySelectorAll('button[type="submit"][form="' + form.id + '"]').forEach(function (button) {
-      if (buttons.indexOf(button) === -1) {
-        buttons.push(button);
-      }
-    });
-    buttons.forEach(function (button) {
-      button.disabled = true;
-    });
-  });
-
-  window.addEventListener('beforeunload', function (event) {
-    if (submitting || !isDirty()) {
-      return;
-    }
-    event.preventDefault();
-    event.returnValue = '';
-  });
-
-  var coverInput = document.getElementById('cover');
-  var coverSelected = root.querySelector('[data-cover-selected]');
-  var coverSelectedImage = root.querySelector('[data-cover-selected-image]');
-  var coverSelectedName = root.querySelector('[data-cover-selected-name]');
-  var coverFileError = root.querySelector('[data-cover-file-error]');
-  var coverPreviewUrl = '';
-  var coverMaxBytes = 5120 * 1024;
-
-  function clearCoverSelection() {
-    if (coverPreviewUrl) {
-      URL.revokeObjectURL(coverPreviewUrl);
-      coverPreviewUrl = '';
-    }
-    if (coverInput) {
-      coverInput.value = '';
-    }
-    if (coverSelected) {
-      coverSelected.hidden = true;
-    }
-    if (coverSelectedImage) {
-      coverSelectedImage.removeAttribute('src');
-    }
-    if (coverFileError) {
-      coverFileError.hidden = true;
-      coverFileError.textContent = '';
-    }
-    updateDirty();
-  }
-
-  function showCoverFileError(message) {
-    clearCoverSelection();
-    if (coverFileError) {
-      coverFileError.hidden = false;
-      coverFileError.textContent = message;
-    }
-    if (coverInput) {
-      coverInput.setAttribute('aria-invalid', 'true');
-      coverInput.setAttribute('aria-describedby', 'cover-client-error');
-      coverInput.focus();
-    }
-  }
-
-  function acceptCoverFile(file) {
-    if (!file) {
-      clearCoverSelection();
-      return;
-    }
-    var type = file.type || '';
-    var name = file.name || '';
-    var allowedType = type === 'image/jpeg' || type === 'image/png' || type === 'image/webp';
-    var allowedName = /\.(jpe?g|png|webp)$/i.test(name);
-    if (!allowedType && !allowedName) {
-      showCoverFileError('Use a JPG, PNG, or WebP image.');
-      return;
-    }
-    if (file.size > coverMaxBytes) {
-      showCoverFileError('Use a photo smaller than 5 MB.');
-      return;
-    }
-    if (coverPreviewUrl) {
-      URL.revokeObjectURL(coverPreviewUrl);
-    }
-    coverPreviewUrl = URL.createObjectURL(file);
-    if (coverSelectedImage) {
-      coverSelectedImage.src = coverPreviewUrl;
-      coverSelectedImage.alt = '';
-    }
-    if (coverSelectedName) {
-      coverSelectedName.textContent = name;
-    }
-    if (coverSelected) {
-      coverSelected.hidden = false;
-    }
-    if (coverFileError) {
-      coverFileError.hidden = true;
-      coverFileError.textContent = '';
-    }
-    if (coverInput) {
-      coverInput.removeAttribute('aria-invalid');
-    }
-    updateDirty();
-  }
-
-  function assignCoverFile(file) {
-    if (!coverInput || !file) {
-      return;
-    }
-    var transfer = new DataTransfer();
-    transfer.items.add(file);
-    coverInput.files = transfer.files;
-    acceptCoverFile(file);
-  }
-
-  if (coverInput) {
-    coverInput.addEventListener('change', function () {
-      acceptCoverFile(coverInput.files && coverInput.files[0]);
-    });
-  }
-
-  var coverDrop = root.querySelector('[data-cover-drop]');
-  if (coverDrop) {
-    ['dragenter', 'dragover'].forEach(function (name) {
-      coverDrop.addEventListener(name, function (event) {
-        event.preventDefault();
-        coverDrop.classList.add('is-drag');
-      });
-    });
-    coverDrop.addEventListener('dragleave', function () {
-      coverDrop.classList.remove('is-drag');
-    });
-    coverDrop.addEventListener('drop', function (event) {
-      event.preventDefault();
-      coverDrop.classList.remove('is-drag');
-      var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      if (file) {
-        assignCoverFile(file);
-      }
-    });
-  }
-
-  var cancelCover = root.querySelector('[data-cover-cancel]');
-  if (cancelCover) {
-    cancelCover.addEventListener('click', function () {
-      clearCoverSelection();
-    });
-  }
-
-  if (discardButton) {
-    discardButton.addEventListener('discard', function () {
-      var panel = root.querySelector('[data-journal-panel="cover"]');
-      if (!panel) {
-        return;
-      }
-      panel.querySelectorAll('input, textarea, select').forEach(function (field) {
-        if (field.type === 'file') {
-          return;
-        }
-        if (field.type === 'checkbox' || field.type === 'radio') {
-          field.checked = field.dataset.journalInitial === '1';
-          return;
-        }
-        if (typeof field.dataset.journalInitial === 'string') {
-          field.value = field.dataset.journalInitial;
-        }
-      });
-      clearCoverSelection();
-      syncCopy();
-      updateDirty();
-    });
-  }
-
-  root.querySelectorAll('[data-cover-device]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var mode = button.dataset.coverDevice;
-      var paper = root.querySelector('[data-preview-paper]');
-      var column = root.querySelector('.journal-preview-column');
-      if (paper) {
-        paper.classList.toggle('is-phone', mode === 'mobile');
-      }
-      if (column) {
-        column.classList.toggle('is-phone', mode === 'mobile');
-      }
-      root.querySelectorAll('[data-cover-device]').forEach(function (item) {
-        item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
-      });
-    });
-  });
-
-  function editSelects() {
-    return Array.prototype.slice.call(form.querySelectorAll('[name="edit_posts[]"]'));
-  }
-
-  function pickerBlock(select) {
-    var blocked = {};
-    if (!select) {
-      return blocked;
-    }
-    form.querySelectorAll('[name="' + select.name + '"]').forEach(function (other) {
-      if (other === select || other.hasAttribute('data-preserved-edit')) {
-        return;
-      }
-      var id = parseInt(other.value, 10);
-      if (id > 0) {
-        blocked[String(id)] = select.name === 'closer_posts[]'
-          ? 'Already chosen in the other closer slot.'
-          : 'Already chosen in another slot.';
-      }
-    });
-    if (select.name === 'closer_posts[]') {
-      resolvedEditIds().forEach(function (id) {
-        blocked[String(id)] = 'Already used in The Edit.';
-      });
-    }
-    return blocked;
-  }
-
-  function chosenEditIds(except) {
-    var ids = [];
-    editSelects().forEach(function (select) {
-      if (select === except) {
-        return;
-      }
-      var id = parseInt(select.value, 10);
-      if (id > 0 && ids.indexOf(id) === -1) {
-        ids.push(id);
-      }
-    });
-    return ids;
-  }
-
-  function closerSelects() {
-    return Array.prototype.slice.call(form.querySelectorAll('[name="closer_posts[]"]'));
-  }
-
-  function resolvedEditIds() {
-    var explicit = [];
-    editSelects().forEach(function (select) {
-      var id = parseInt(select.value, 10);
-      if (card(id) && explicit.indexOf(id) === -1) {
-        explicit.push(id);
-      }
-    });
-    if (explicit.length > 0) {
-      return explicit;
-    }
-    var latest = [];
-    var order = Array.isArray(preview.order) ? preview.order : [];
-    order.forEach(function (id) {
-      if (latest.length >= 3 || !card(id)) {
-        return;
-      }
-      latest.push(Number(id));
-    });
-    return latest;
-  }
-
-  function renderSlot(select) {
-    var slot = select.closest('[data-edit-slot], [data-closer-slot], [data-featured-slot]');
-    var face = slot ? slot.querySelector('[data-slot-face]') : null;
-    if (!face) {
-      return;
-    }
-    var featuredSlot = Boolean(select.closest('[data-featured-slot]'));
-    var closerSlot = Boolean(select.closest('[data-closer-slot]'));
-    var id = parseInt(select.value, 10);
-    var item = card(id);
-    var option = select.options[select.selectedIndex];
-    var blockedByEdit = closerSlot && select.value && resolvedEditIds().indexOf(id) !== -1;
-    face.replaceChildren();
-    if (!select.value) {
-      var blank = document.createElement('div');
-      var auto = document.createElement('p');
-      auto.className = 'journal-slot-title';
-      auto.textContent = featuredSlot ? 'Latest published story' : 'Auto — latest eligible published article';
-      var note = document.createElement('p');
-      note.className = 'ap-help';
-      if (featuredSlot) {
-        var fallback = card(preview.fallbackId);
-        note.textContent = fallback
-          ? 'No story is chosen, so the public page features “' + text(fallback.title) + '”.'
-          : 'No published story is available yet.';
-      } else {
-        note.textContent = closerSlot
-          ? 'Fallback only. This blank slot is not saved. Stories already in The Edit are skipped.'
-          : 'Fallback only. This blank slot is not saved as a story.';
-      }
-      blank.appendChild(auto);
-      blank.appendChild(note);
-      var choose = document.createElement('button');
-      choose.type = 'button';
-      choose.className = 'ap-btn';
-      choose.dataset.slotChoose = '1';
-      choose.textContent = featuredSlot ? 'Choose a story' : 'Choose';
-      face.appendChild(blank);
-      face.appendChild(choose);
-      return;
-    }
-    var copy = document.createElement('div');
-    if (item && item.image && safeUrl(item.image)) {
-      var image = document.createElement('img');
-      image.src = safeUrl(item.image);
-      image.alt = '';
-      copy.appendChild(image);
-    }
-    var state = document.createElement('p');
-    state.className = 'ap-help';
-    state.textContent = blockedByEdit
-      ? 'Already used in The Edit'
-      : (item ? (featuredSlot ? 'Featured on the public journal' : 'Chosen') : 'Hidden');
-    var title = document.createElement('p');
-    title.className = 'journal-slot-title';
-    title.textContent = item ? text(item.title) : (option ? option.text : 'Article ' + id);
-    var meta = document.createElement('p');
-    meta.className = 'ap-help';
-    if (blockedByEdit) {
-      meta.textContent = 'Article ' + id + '. This choice stays in the form. The closer-look resolver skips it so the story is not repeated.';
-    } else if (item && featuredSlot) {
-      meta.textContent = 'You chose this story.';
-    } else if (item) {
-      meta.textContent = 'Article ' + item.id + '. Saved as this article ID.';
-    } else {
-      meta.textContent = 'The public page skips hidden articles.';
-    }
-    copy.appendChild(state);
-    copy.appendChild(title);
-    copy.appendChild(meta);
-    var actions = document.createElement('div');
-    actions.className = 'ap-actions';
-    var change = document.createElement('button');
-    change.type = 'button';
-    change.className = 'ap-btn';
-    change.dataset.slotChoose = '1';
-    change.textContent = 'Change';
-    var clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'ap-btn';
-    clear.dataset.slotClear = '1';
-    clear.textContent = featuredSlot ? 'Use latest story' : 'Clear / use latest';
-    actions.appendChild(change);
-    actions.appendChild(clear);
-    face.appendChild(copy);
-    face.appendChild(actions);
-  }
-
-  function renderSlots() {
-    editSelects().forEach(renderSlot);
-    closerSelects().forEach(renderSlot);
-  }
-
-  function renderCloserPreview() {
-    var kicker = document.getElementById('closer_kicker');
-    var heading = document.getElementById('closer_heading');
-    var notice = root.querySelector('[data-closer-conflict]');
-    setNodeText('[data-closer-preview-kicker]', kicker ? kicker.value : '');
-    setNodeText('[data-closer-preview-heading]', heading ? heading.value : '');
-    var box = root.querySelector('[data-closer-preview-cards]');
-    if (!box) {
-      return;
-    }
-    var except = resolvedEditIds();
-    var explicit = [];
-    var configured = false;
-    var blocked = false;
-    closerSelects().forEach(function (select) {
-      var id = parseInt(select.value, 10);
-      if (!(id > 0)) {
-        return;
-      }
-      configured = true;
-      if (except.indexOf(id) !== -1) {
-        blocked = true;
-        return;
-      }
-      if (card(id) && explicit.indexOf(id) === -1) {
-        explicit.push(id);
-      }
-    });
-    if (notice) {
-      notice.hidden = !blocked;
-    }
-    box.replaceChildren();
-    var resolved = explicit;
-    var fallback = false;
-    if (!configured) {
-      fallback = true;
-      resolved = [];
-      var order = Array.isArray(preview.order) ? preview.order : [];
-      order.forEach(function (id) {
-        if (resolved.length >= 2 || except.indexOf(Number(id)) !== -1 || !card(id)) {
-          return;
-        }
-        resolved.push(Number(id));
-      });
-    }
-    var label = document.createElement('p');
-    label.className = 'ap-help';
-    if (fallback) {
-      label.textContent = resolved.length
-        ? 'Fallback, not a saved choice. These are the next published stories after The Edit.'
-        : 'No further published story is available.';
-    } else if (resolved.length === 0) {
-      label.textContent = 'None of the chosen stories can be shown here. They are already in The Edit or are not public.';
-    } else {
-      label.textContent = 'Saved choices that are not already in The Edit.';
-    }
-    box.appendChild(label);
-    resolved.forEach(function (id) {
-      var item = card(id);
-      if (!item) {
-        return;
-      }
-      var article = document.createElement('article');
-      article.className = 'journal-preview-story';
-      article.appendChild(storyLink(item, false));
-      box.appendChild(article);
-    });
-  }
-
-  function renderEditPreview() {
-    var kicker = document.getElementById('edit_kicker');
-    var heading = document.getElementById('edit_heading');
-    setNodeText('[data-edit-preview-kicker]', kicker ? kicker.value : '');
-    setNodeText('[data-edit-preview-heading]', heading ? heading.value : '');
-    var box = root.querySelector('[data-edit-preview-cards]');
-    if (!box) {
-      return;
-    }
-    box.replaceChildren();
-    var chosen = [];
-    editSelects().forEach(function (select) {
-      var id = parseInt(select.value, 10);
-      if (card(id) && chosen.indexOf(id) === -1) {
-        chosen.push(id);
-      }
-    });
-    if (chosen.length === 0) {
-      var fallback = card(preview.fallbackId);
-      var label = document.createElement('p');
-      label.className = 'ap-help';
-      label.textContent = fallback
-        ? 'Fallback, not a saved choice. These slots are blank or not public, so the journal features the latest published story.'
-        : 'No published story is available.';
-      box.appendChild(label);
-      if (fallback) {
-        var article = document.createElement('article');
-        article.className = 'journal-preview-story';
-        article.appendChild(storyLink(fallback, false));
-        box.appendChild(article);
-      }
-      return;
-    }
-    chosen.forEach(function (id, index) {
-      var item = card(id);
-      var article = document.createElement('article');
-      article.className = 'journal-preview-story';
-      var label = document.createElement('p');
-      label.className = 'ap-help';
-      label.textContent = index === 0
-        ? 'Public featured story'
-        : 'Saved choice. The public landing features the first published story in this group.';
-      article.appendChild(label);
-      article.appendChild(storyLink(item, false));
-      box.appendChild(article);
-    });
-  }
-
-  var picker = root.querySelector('[data-article-picker]');
-  var pickerList = picker ? picker.querySelector('[data-picker-list]') : null;
-  var pickerSearch = picker ? picker.querySelector('[data-picker-search]') : null;
-  var pickerEmpty = picker ? picker.querySelector('[data-picker-empty]') : null;
-  var pickerSelect = null;
-  var pickerReturn = null;
-  var pickerPending = '';
-  var pickerVisible = 9;
-
-  function pickerFocusable() {
-    if (!picker) {
-      return [];
-    }
-    return Array.prototype.filter.call(picker.querySelectorAll('button, input, select'), function (node) {
-      return !node.disabled && !node.hidden;
-    });
-  }
-
-  function pickerIds() {
-    var order = Array.isArray(preview.order) ? preview.order.slice() : [];
-    var sort = picker ? picker.querySelector('[data-picker-sort]') : null;
-    if (sort && sort.value === 'title') {
-      order.sort(function (left, right) {
-        return text(card(left) && card(left).title).localeCompare(text(card(right) && card(right).title));
-      });
-    }
-    return order;
-  }
-
-  function pickerContext(select) {
-    if (!select) {
-      return 'Hidden articles are not listed.';
-    }
-    if (select.closest('[data-featured-slot]')) {
-      return 'It becomes the large story at the top of the public journal.';
-    }
-    if (select.name === 'maker_post_id') {
-      return 'Maker feature · Published stories only. Choosing an article does not clear the page path.';
-    }
-    var slot = select.closest('[data-edit-slot], [data-closer-slot]');
-    var index = slot ? Number(slot.dataset.editSlot || slot.dataset.closerSlot) + 1 : 1;
-    var group = select.name === 'closer_posts[]' ? 'A closer look' : 'The Edit';
-    return group + ' · Story ' + index + ' · Published stories only.';
-  }
-
-  function markPickerPending() {
-    if (!pickerList) {
-      return;
-    }
-    var visible = false;
-    pickerList.querySelectorAll('[data-picker-card]').forEach(function (button) {
-      var selected = button.dataset.pickerCard === pickerPending;
-      if (selected) {
-        visible = true;
-      }
-      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-          });
-    var use = picker ? picker.querySelector('[data-picker-use]') : null;
-    if (use) {
-      use.disabled = !visible;
-    }
-  }
-
-  function renderPickerList() {
-    if (!pickerList) {
-      return;
-    }
-    var query = pickerSearch ? pickerSearch.value.trim().toLowerCase() : '';
-    var used = pickerBlock(pickerSelect);
-    var matches = [];
-    pickerIds().forEach(function (id) {
-      var item = card(id);
-      if (!item) {
-        return;
-      }
-      if (query && text(item.title).toLowerCase().indexOf(query) === -1) {
-        return;
-      }
-      matches.push(item);
-    });
-    pickerList.replaceChildren();
-    matches.slice(0, pickerVisible).forEach(function (item) {
-      var reason = used[String(item.id)] || '';
-      var taken = reason !== '';
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'ap-gallery-item journal-picker-item';
-      button.dataset.pickerCard = String(item.id);
-      button.disabled = taken;
-      button.setAttribute('aria-disabled', taken ? 'true' : 'false');
-      if (taken) {
-        button.title = reason;
-      }
-      if (item.image && safeUrl(item.image)) {
-        var image = document.createElement('img');
-        image.src = safeUrl(item.image);
-        image.alt = '';
-        button.appendChild(image);
-      } else {
-        var missing = document.createElement('span');
-        missing.className = 'journal-picker-missing';
-        missing.textContent = 'No photo';
-        button.appendChild(missing);
-      }
-      var copy = document.createElement('span');
-      var title = document.createElement('strong');
-      title.textContent = text(item.title);
-      var meta = document.createElement('small');
-      meta.textContent = taken ? reason : (item.image ? 'Published' : 'Published, no photo');
-      copy.appendChild(title);
-      copy.appendChild(meta);
-      button.appendChild(copy);
-      button.addEventListener('click', function () {
-        if (taken) {
-          return;
-        }
-        pickerPending = String(item.id);
-        markPickerPending();
-      });
-      button.addEventListener('keydown', function (event) {
-        if (event.key !== 'Enter' || taken) {
-          return;
-        }
-        if (pickerPending === String(item.id)) {
-          event.preventDefault();
-          applyPicker(pickerPending);
-        }
-      });
-      pickerList.appendChild(button);
-    });
-    if (matches.length > pickerVisible) {
-      var more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'ap-btn journal-picker-more';
-      more.textContent = 'Show more published stories';
-      more.addEventListener('click', function () {
-        pickerVisible += 9;
-        renderPickerList();
-      });
-      pickerList.appendChild(more);
-    }
-    if (pickerEmpty) {
-      pickerEmpty.hidden = matches.length > 0;
-    }
-    markPickerPending();
-  }
-
-  function applyPicker(id) {
-    if (!pickerSelect) {
-      return;
-    }
-    if (id !== '' && pickerBlock(pickerSelect)[String(id)]) {
-      return;
-    }
-    if (id === '' && pickerSelect.closest('[data-featured-slot]')) {
-      editSelects().forEach(function (other) {
-        other.value = '';
-      });
-    }
-    pickerSelect.value = id === '' ? '' : String(id);
-    pickerSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    closePicker();
-  }
-
-  function openPicker(select, opener) {
-    if (!picker) {
-      return;
-    }
-    pickerSelect = select;
-    pickerReturn = opener || null;
-    pickerPending = '';
-    pickerVisible = 9;
-    var current = parseInt(select.value, 10);
-    if (card(current) && !pickerBlock(select)[String(current)]) {
-      pickerPending = String(current);
-    }
-    var pendingIndex = pickerIds().indexOf(current);
-    if (pickerPending !== '' && pendingIndex >= pickerVisible) {
-      pickerVisible = pendingIndex + 1;
-    }
-    var context = picker.querySelector('[data-picker-context]');
-    if (context) {
-      context.textContent = pickerContext(select);
-    }
-    var clearButton = picker.querySelector('[data-picker-clear]');
-    if (clearButton) {
-      if (select.closest('[data-featured-slot]')) {
-        clearButton.textContent = 'Use latest story';
-      } else if (select.name === 'maker_post_id') {
-        clearButton.textContent = 'Clear article';
-      } else {
-        clearButton.textContent = 'Clear slot';
-      }
-    }
-    var sort = picker.querySelector('[data-picker-sort]');
-    if (sort) {
-      sort.value = 'newest';
-    }
-    if (pickerSearch) {
-      pickerSearch.value = '';
-    }
-    picker.showModal();
-    renderPickerList();
-    if (pickerSearch) {
-      pickerSearch.focus();
-    }
-  }
-
-  function closePicker() {
-    if (!picker) {
-      return;
-    }
-    var select = pickerSelect;
-    var opener = pickerReturn;
-    picker.close();
-    pickerSelect = null;
-    pickerReturn = null;
-    var next = null;
-    if (select && select.name === 'maker_post_id') {
-      next = root.querySelector('[data-maker-choose]');
-    } else if (select) {
-      var slot = select.closest('[data-edit-slot], [data-closer-slot]');
-      if (slot) {
-        next = slot.querySelector('[data-slot-choose]');
-      }
-    }
-    if ((!next || !next.isConnected) && opener && opener.isConnected) {
-      next = opener;
-    }
-    if (next && next.focus) {
+      const next = tabs[(index + 1) % tabs.length];
+      showView(next.dataset.viewTab);
       next.focus();
-    }
+    });
+  });
+
+  /* ---------- Preview size ---------- */
+  let device = 1440;
+  function fit() {
+    const room = stage.clientWidth;
+    if (!room) return;
+    const scale = Math.min(1, room / device);
+    frame.style.width = `${device}px`;
+    frame.style.height = `${stage.clientHeight / scale}px`;
+    frame.style.transform = `scale(${scale})`;
+    frame.style.left = `${Math.max(0, (room - device * scale) / 2)}px`;
+    if (page()?.documentElement) page().documentElement.style.scrollbarWidth = device > 1000 ? 'thin' : 'none';
+  }
+  root.querySelectorAll('[data-device]').forEach((button) => button.addEventListener('click', () => {
+    device = Number(button.dataset.device);
+    root.querySelectorAll('[data-device]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+    fit();
+    requestAnimationFrame(() => scrollToPart(currentPart, false));
+  }));
+  new ResizeObserver(fit).observe(stage);
+
+  /* ---------- Live preview ---------- */
+  let currentPart = 'cover';
+  let shownParts = [];
+  let timer = null;
+  let request = null;
+  const photoUrls = {};
+
+  const page = () => frame.contentDocument;
+  const partHtml = (main) => [...main.children].map((part) => part.outerHTML);
+
+  function prepare() {
+    const main = page()?.querySelector('main');
+    if (!main) return false;
+    const style = page().createElement('style');
+    style.textContent = 'a,button,input,select,textarea,label{pointer-events:none!important}html{scroll-behavior:auto!important}';
+    page().head.append(style);
+    shownParts = partHtml(main);
+    settle();
+    return true;
   }
 
-  function bindSlotClicks(panel) {
-    if (!panel) {
-      return;
-    }
-    panel.addEventListener('click', function (event) {
-      var choose = event.target.closest('[data-slot-choose]');
-      var clear = event.target.closest('[data-slot-clear]');
-      var slot = event.target.closest('[data-featured-slot], [data-edit-slot], [data-closer-slot]');
-      var select = slot ? slot.querySelector('select') : null;
-      if (choose && select) {
-        openPicker(select, choose);
-      }
-      if (clear && select) {
-        if (slot.hasAttribute('data-featured-slot')) {
-          editSelects().forEach(function (other) {
-            other.value = '';
-          });
-        } else {
-          select.value = '';
-        }
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+  /* Links stay visible but cannot be opened, and a photo that is not saved yet is shown from this computer. */
+  function settle() {
+    page().querySelectorAll('a, button, input, summary, [tabindex]').forEach((item) => item.setAttribute('tabindex', '-1'));
+    Object.entries(photoUrls).forEach(([name, url]) => {
+      const picture = url && page().querySelector(photoTargets[name]);
+      const image = picture?.querySelector('img');
+      if (!image) return;
+      picture.querySelectorAll('source').forEach((source) => source.remove());
+      image.removeAttribute('srcset');
+      image.src = url;
+      image.alt = form.elements[name === 'cover' ? 'cover_image_alt' : 'maker_image_alt'].value;
     });
   }
 
-  bindSlotClicks(root.querySelector('[data-journal-panel="featured"]'));
-  bindSlotClicks(root.querySelector('[data-journal-panel="closer"]'));
-
-  if (pickerSearch) {
-    pickerSearch.addEventListener('input', function () {
-      pickerVisible = 9;
-      renderPickerList();
+  function scrollToPart(name, smooth = true) {
+    const part = page()?.querySelector(`[data-part="${name}"]`);
+    if (!part) return;
+    const header = page().querySelector('header');
+    const offset = name === 'cover' ? 400 : (header?.offsetHeight || 0) + 12;
+    frame.contentWindow.scrollTo({
+      top: Math.max(0, part.getBoundingClientRect().top + frame.contentWindow.scrollY - offset),
+      behavior: smooth && !calm.matches ? 'smooth' : 'auto',
     });
   }
-  if (picker) {
-    var closeButton = picker.querySelector('[data-picker-close]');
-    var clearButton = picker.querySelector('[data-picker-clear]');
-    var useButton = picker.querySelector('[data-picker-use]');
-    var sortField = picker.querySelector('[data-picker-sort]');
-    if (closeButton) {
-      closeButton.addEventListener('click', closePicker);
-    }
-    if (clearButton) {
-      clearButton.addEventListener('click', function () {
-        applyPicker('');
-      });
-    }
-    if (useButton) {
-      useButton.addEventListener('click', function () {
-        if (pickerPending === '') {
-          return;
-        }
-        applyPicker(pickerPending);
-      });
-    }
-    if (sortField) {
-      sortField.addEventListener('change', function () {
-        pickerVisible = 9;
-        if (pickerPending !== '') {
-          var pendingIndex = pickerIds().indexOf(parseInt(pickerPending, 10));
-          if (pendingIndex >= pickerVisible) {
-            pickerVisible = pendingIndex + 1;
-          }
-        }
-        renderPickerList();
-      });
-    }
-    picker.addEventListener('cancel', function (event) {
-      event.preventDefault();
-      closePicker();
-    });
-    picker.addEventListener('click', function (event) {
-      if (event.target === picker) {
-        closePicker();
-      }
-    });
-    document.addEventListener('keydown', function (event) {
-      if (!picker || !picker.open) {
-        return;
-      }
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        var cards = pickerList
-          ? Array.prototype.slice.call(pickerList.querySelectorAll('[data-picker-card]:not(:disabled)'))
-          : [];
-        if (cards.length === 0) {
-          return;
-        }
-        var index = cards.indexOf(document.activeElement);
-        if (document.activeElement === pickerSearch && event.key === 'ArrowDown') {
-          event.preventDefault();
-          cards[0].focus();
-          return;
-        }
-        if (index === -1) {
-          return;
-        }
-        event.preventDefault();
-        var columns = 1;
-        var top = cards[0].getBoundingClientRect().top;
-        cards.forEach(function (cardButton) {
-          if (Math.abs(cardButton.getBoundingClientRect().top - top) < 8) {
-            columns += 1;
-          }
+
+  async function refresh(part = currentPart) {
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    const data = new FormData(form);
+    ['_method', ...Object.keys(photoTargets)].forEach((name) => data.delete(name));
+    previewNote.textContent = 'Updating…';
+    try {
+      const response = await fetch(preview.dataset.previewUrl, { method: 'POST', body: data, signal, redirect: 'error', headers: { Accept: 'text/html' } });
+      if (!response.ok) throw new Error(String(response.status));
+      const fresh = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('main');
+      const main = page()?.querySelector('main');
+      if (!fresh || !main) throw new Error('The preview is empty.');
+      const html = partHtml(fresh);
+      const parts = [...fresh.children];
+      const before = shownParts.length;
+      if (html.length === before) {
+        parts.forEach((item, index) => {
+          if (html[index] !== shownParts[index]) main.children[index].replaceWith(page().adoptNode(item));
         });
-        columns = Math.max(1, columns - 1);
-        var step = event.key === 'ArrowDown' || event.key === 'ArrowUp' ? columns : 1;
-        var direction = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
-        var next = index + (direction * step);
-        if (next < 0) {
-          next = 0;
-        }
-        if (next >= cards.length) {
-          next = cards.length - 1;
-        }
-        cards[next].focus();
-        return;
+      } else {
+        main.replaceChildren(...parts.map((item) => page().adoptNode(item)));
       }
-      if (event.key !== 'Tab') {
-        return;
-      }
-      var items = pickerFocusable();
-      if (items.length === 0) {
-        return;
-      }
-      var first = items[0];
-      var last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      const changed = html.length !== before || html.some((text, index) => text !== shownParts[index]);
+      shownParts = html;
+      settle();
+      previewNote.textContent = isDirty() ? 'Showing your changes. Only you see them.' : 'Showing the saved page';
+      if (changed) scrollToPart(part);
+    } catch (error) {
+      if (error.name !== 'AbortError') previewNote.textContent = 'The preview could not update. Check your connection, or sign in again in a new tab.';
+    }
+  }
+  const refreshSoon = (part) => {
+    currentPart = part || currentPart;
+    clearTimeout(timer);
+    timer = setTimeout(() => refresh(currentPart), 450);
+  };
+
+  const partOf = (element) => element.closest('[data-editor-part]')?.dataset.editorPart;
+  frame.addEventListener('load', () => {
+    if (!prepare()) { previewNote.textContent = 'The preview could not open. Reload this page to try again.'; return; }
+    fit();
+    if (isDirty()) refresh();
+  });
+  if (page()?.readyState === 'complete' && page().querySelector('main')) prepare();
+
+  root.querySelectorAll('[data-editor-part]').forEach((part) => {
+    part.querySelector('summary').addEventListener('click', () => {
+      if (part.open) return;
+      currentPart = part.dataset.editorPart;
+      scrollToPart(currentPart);
     });
-  }
-
-  if (discardButton) {
-    discardButton.addEventListener('click', function () {
-      window.adminConfirm('Discard your changes to the journal page?', 'What you typed in both tabs since the last save will be lost.', 'Discard changes').then(function (agreed) {
-        if (agreed) {
-          discardButton.dispatchEvent(new Event('discard'));
-        }
-      });
-    });
-    discardButton.addEventListener('discard', function () {
-      var panel = root.querySelector('[data-journal-panel="featured"]');
-      if (!panel) {
-        return;
-      }
-      panel.querySelectorAll('input, textarea, select').forEach(function (field) {
-        if (field.type === 'file') {
-          return;
-        }
-        if (typeof field.dataset.journalInitial === 'string') {
-          field.value = field.dataset.journalInitial;
-        }
-      });
-      renderSlots();
-      renderEditPreview();
-      renderCloserPreview();
-      renderStories();
-      updateDirty();
-    });
-  }
-
-  var discardCloser = root.querySelector('[data-discard-closer]');
-  if (discardCloser) {
-    discardCloser.addEventListener('click', function () {
-      var panel = root.querySelector('[data-journal-panel="closer"]');
-      if (!panel) {
-        return;
-      }
-      panel.querySelectorAll('input, textarea, select').forEach(function (field) {
-        if (field.type === 'file') {
-          return;
-        }
-        if (typeof field.dataset.journalInitial === 'string') {
-          field.value = field.dataset.journalInitial;
-        }
-      });
-      renderSlots();
-      renderCloserPreview();
-      updateDirty();
-    });
-  }
-
-  function makerValue(id) {
-    var node = document.getElementById(id);
-    return node ? node.value.trim() : '';
-  }
-
-  function paintMakerMode() {
-    var article = parseInt(makerValue('maker_post_id'), 10) > 0;
-    root.querySelectorAll('[data-maker-mode]').forEach(function (button) {
-      var selected = button.dataset.makerMode === 'article' ? article : !article;
-      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-    });
-  }
-
-  function renderMakerFace() {
-    var select = document.getElementById('maker_post_id');
-    var face = root.querySelector('[data-maker-face]');
-    if (!select || !face) {
-      return;
-    }
-    var id = parseInt(select.value, 10);
-    var item = card(id);
-    var option = select.options[select.selectedIndex];
-    face.replaceChildren();
-    var copy = document.createElement('div');
-    if (!select.value) {
-      var none = document.createElement('p');
-      none.className = 'journal-slot-title';
-      none.textContent = 'None';
-      var note = document.createElement('p');
-      note.className = 'ap-help';
-      note.textContent = 'No article is saved in this field.';
-      copy.appendChild(none);
-      copy.appendChild(note);
-      var choose = document.createElement('button');
-      choose.type = 'button';
-      choose.className = 'ap-btn';
-      choose.dataset.makerChoose = '1';
-      choose.textContent = 'Choose';
-      face.appendChild(copy);
-      face.appendChild(choose);
-      return;
-    }
-    if (item && item.image && safeUrl(item.image)) {
-      var image = document.createElement('img');
-      image.src = safeUrl(item.image);
-      image.alt = '';
-      copy.appendChild(image);
-    }
-    var state = document.createElement('p');
-    state.className = 'ap-help';
-    state.textContent = item ? 'Chosen' : 'Not on the public page';
-    var title = document.createElement('p');
-    title.className = 'journal-slot-title';
-    title.textContent = item ? text(item.title) : (option ? option.text : 'Article ' + id);
-    var meta = document.createElement('p');
-    meta.className = 'ap-help';
-    meta.textContent = item
-      ? 'Article ' + item.id + '. This article takes precedence over the page path.'
-      : 'Article ' + id + '. A hidden article does not build a feature.';
-    copy.appendChild(state);
-    copy.appendChild(title);
-    copy.appendChild(meta);
-    var actions = document.createElement('div');
-    actions.className = 'ap-actions';
-    var change = document.createElement('button');
-    change.type = 'button';
-    change.className = 'ap-btn';
-    change.dataset.makerChoose = '1';
-    change.textContent = 'Change';
-    var clear = document.createElement('button');
-    clear.type = 'button';
-    clear.className = 'ap-btn';
-    clear.dataset.makerClear = '1';
-    clear.textContent = 'Clear article';
-    actions.appendChild(change);
-    actions.appendChild(clear);
-    face.appendChild(copy);
-    face.appendChild(actions);
-  }
-
-  function makerPreviewImage() {
-    if (makerPreviewUrl) {
-      return makerPreviewUrl;
-    }
-    var remove = document.getElementById('remove_maker_image');
-    if (remove && remove.checked) {
-      return '';
-    }
-    var holder = root.querySelector('[data-maker-preview]');
-    return holder && holder.dataset.makerSavedImage ? holder.dataset.makerSavedImage : '';
-  }
-
-  function renderMakerPreview() {
-    var box = root.querySelector('[data-maker-preview-body]');
-    var holder = root.querySelector('[data-maker-preview]');
-    if (!box || !holder) {
-      return;
-    }
-    var eyebrowDefault = holder.dataset.makerDefaultEyebrow || '';
-    var labelDefault = holder.dataset.makerDefaultLabel || '';
-    var id = parseInt(makerValue('maker_post_id'), 10);
-    var item = card(id);
-    box.replaceChildren();
-    function line(className, value) {
-      var node = document.createElement('p');
-      node.className = className;
-      node.textContent = value;
-      return node;
-    }
-    if (id > 0 && !item) {
-      box.appendChild(line('journal-slot-title', 'This feature stays off.'));
-      box.appendChild(line('ap-help', 'The chosen article is not public, so the maker rule does not build a feature.'));
-      return;
-    }
-    if (id > 0 && item) {
-      var articleHeading = makerValue('maker_heading') || text(item.title);
-      var articleBody = makerValue('maker_body') || text(item.summary);
-      box.appendChild(line('ap-help', 'Article rule. Empty heading and supporting text use the article title and summary.'));
-      box.appendChild(line('journal-preview-eyebrow', makerValue('maker_eyebrow') || eyebrowDefault));
-      var articleTitle = document.createElement('h3');
-      articleTitle.className = 'journal-edit-heading';
-      articleTitle.textContent = articleHeading;
-      box.appendChild(articleTitle);
-      if (articleBody) {
-        box.appendChild(line('ap-help', articleBody));
-      }
-      box.appendChild(line('ap-help', makerValue('maker_label') || labelDefault));
-      var articleImage = makerPreviewImage() || item.image;
-      if (articleImage && safeUrl(articleImage)) {
-        var articlePhoto = document.createElement('img');
-        articlePhoto.src = safeUrl(articleImage);
-        articlePhoto.alt = makerValue('maker_image_alt') || articleHeading;
-        box.appendChild(articlePhoto);
-      }
-      box.appendChild(line('ap-help', 'The public journal does not currently print this block.'));
-      return;
-    }
-    var path = makerValue('maker_path');
-    var pageHeading = makerValue('maker_heading');
-    if (path === '' || pageHeading === '') {
-      box.appendChild(line('journal-slot-title', 'This feature is not ready.'));
-      var detail = 'No article is selected.';
-      if (path !== '') {
-        detail += ' Saved page path: ' + path + '.';
-      }
-      detail += ' A page feature also needs a heading. Empty copy and a missing photograph are left blank.';
-      box.appendChild(line('ap-help', detail));
-      return;
-    }
-    box.appendChild(line('ap-help', 'Page rule. This is used only when the path is a page that already exists.'));
-    box.appendChild(line('journal-preview-eyebrow', makerValue('maker_eyebrow') || eyebrowDefault));
-    var pageTitle = document.createElement('h3');
-    pageTitle.className = 'journal-edit-heading';
-    pageTitle.textContent = pageHeading;
-    box.appendChild(pageTitle);
-    if (makerValue('maker_body') !== '') {
-      box.appendChild(line('ap-help', makerValue('maker_body')));
-    }
-    box.appendChild(line('ap-help', makerValue('maker_label') || labelDefault));
-    box.appendChild(line('ap-help', 'Linked page: ' + path));
-    var pageImage = makerPreviewImage();
-    if (pageImage && safeUrl(pageImage)) {
-      var pagePhoto = document.createElement('img');
-      pagePhoto.src = safeUrl(pageImage);
-      pagePhoto.alt = makerValue('maker_image_alt') || pageHeading;
-      box.appendChild(pagePhoto);
-    }
-    box.appendChild(line('ap-help', 'The public journal does not currently print this block.'));
-  }
-
-  var makerPreviewUrl = '';
-  var makerInput = document.getElementById('maker_image');
-
-  function clearMakerSelection() {
-    if (makerPreviewUrl) {
-      URL.revokeObjectURL(makerPreviewUrl);
-      makerPreviewUrl = '';
-    }
-    if (makerInput) {
-      makerInput.value = '';
-    }
-    var selected = root.querySelector('[data-maker-selected]');
-    if (selected) {
-      selected.hidden = true;
-    }
-    var image = root.querySelector('[data-maker-selected-image]');
-    if (image) {
-      image.removeAttribute('src');
-    }
-    var error = root.querySelector('[data-maker-file-error]');
-    if (error) {
-      error.hidden = true;
-      error.textContent = '';
-    }
-    updateDirty();
-    renderMakerPreview();
-  }
-
-  function acceptMakerFile(file) {
-    var error = root.querySelector('[data-maker-file-error]');
-    if (!file) {
-      clearMakerSelection();
-      return;
-    }
-    var allowedType = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp';
-    var allowedName = /\.(jpe?g|png|webp)$/i.test(file.name || '');
-    if (!allowedType && !allowedName) {
-      clearMakerSelection();
-      if (error) {
-        error.hidden = false;
-        error.textContent = 'Use a JPG, PNG, or WebP image.';
-      }
-      return;
-    }
-    if (file.size > 5120 * 1024) {
-      clearMakerSelection();
-      if (error) {
-        error.hidden = false;
-        error.textContent = 'The maker image field must not be greater than 5120 kilobytes.';
-      }
-      return;
-    }
-    if (makerPreviewUrl) {
-      URL.revokeObjectURL(makerPreviewUrl);
-    }
-    makerPreviewUrl = URL.createObjectURL(file);
-    var selected = root.querySelector('[data-maker-selected]');
-    var image = root.querySelector('[data-maker-selected-image]');
-    var name = root.querySelector('[data-maker-selected-name]');
-    if (image) {
-      image.src = makerPreviewUrl;
-      image.alt = '';
-    }
-    if (name) {
-      name.textContent = file.name;
-    }
-    if (selected) {
-      selected.hidden = false;
-    }
-    if (error) {
-      error.hidden = true;
-      error.textContent = '';
-    }
-    updateDirty();
-    renderMakerPreview();
-  }
-
-  if (makerInput) {
-    makerInput.addEventListener('change', function () {
-      acceptMakerFile(makerInput.files && makerInput.files[0]);
-    });
-  }
-  var makerDrop = root.querySelector('[data-maker-drop]');
-  if (makerDrop) {
-    ['dragenter', 'dragover'].forEach(function (name) {
-      makerDrop.addEventListener(name, function (event) {
-        event.preventDefault();
-        makerDrop.classList.add('is-drag');
-      });
-    });
-    makerDrop.addEventListener('dragleave', function () {
-      makerDrop.classList.remove('is-drag');
-    });
-    makerDrop.addEventListener('drop', function (event) {
-      event.preventDefault();
-      makerDrop.classList.remove('is-drag');
-      var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      if (!file || !makerInput) {
-        return;
-      }
-      var transfer = new DataTransfer();
-      transfer.items.add(file);
-      makerInput.files = transfer.files;
-      acceptMakerFile(file);
-    });
-  }
-  var makerCancel = root.querySelector('[data-maker-cancel]');
-  if (makerCancel) {
-    makerCancel.addEventListener('click', clearMakerSelection);
-  }
-
-  var makerPanel = root.querySelector('[data-journal-panel="maker"]');
-  if (makerPanel) {
-    makerPanel.addEventListener('click', function (event) {
-      var choose = event.target.closest('[data-maker-choose]');
-      var clear = event.target.closest('[data-maker-clear]');
-      var select = document.getElementById('maker_post_id');
-      if (choose && select) {
-        openPicker(select, choose);
-      }
-      if (clear && select) {
-        select.value = '';
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    });
-  }
-  root.querySelectorAll('[data-maker-mode]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      if (button.dataset.makerMode === 'page') {
-        var path = document.getElementById('maker_path');
-        if (path) {
-          path.focus();
-        }
-        return;
-      }
-      var choose = root.querySelector('[data-maker-choose]');
-      if (choose) {
-        choose.focus();
-      }
+    part.addEventListener('focusin', () => {
+      const name = partOf(part);
+      if (name === currentPart) return;
+      currentPart = name;
+      scrollToPart(name);
     });
   });
 
-  var discardMaker = root.querySelector('[data-discard-maker]');
-  if (discardMaker) {
-    discardMaker.addEventListener('click', function () {
-      if (!makerPanel) {
+  /* ---------- Messages next to wrong fields ---------- */
+  const fieldFor = (name) => [...form.elements].find((field) => field.name === name && field.type !== 'hidden');
+  const describe = (field, id, add) => {
+    const ids = new Set((field.getAttribute('aria-describedby') || '').split(' ').filter(Boolean));
+    if (add) ids.add(id); else ids.delete(id);
+    if (ids.size) field.setAttribute('aria-describedby', [...ids].join(' ')); else field.removeAttribute('aria-describedby');
+  };
+  const message = (text) => {
+    const line = document.createElement('p');
+    line.className = 'ap-error';
+    const icon = document.createElement('i');
+    icon.className = 'bi bi-exclamation-circle';
+    icon.setAttribute('aria-hidden', 'true');
+    line.append(icon, text);
+    return line;
+  };
+  const countErrors = () => root.querySelectorAll('[data-editor-part]').forEach((part) => {
+    const count = part.querySelectorAll('.ap-error').length;
+    const badge = part.querySelector('[data-part-errors]');
+    badge.hidden = count === 0;
+    badge.textContent = count === 1 ? '1 to correct' : `${count} to correct`;
+  });
+  const clearError = (box) => {
+    box?.querySelectorAll('.ap-error').forEach((line) => line.remove());
+    box?.querySelectorAll('[aria-invalid]').forEach((field) => {
+      field.removeAttribute('aria-invalid');
+      describe(field, `${field.id}-error`, false);
+    });
+    box?.querySelectorAll('.is-wrong').forEach((item) => item.classList.remove('is-wrong'));
+    countErrors();
+  };
+  const showErrors = (errors) => {
+    form.querySelectorAll('.ap-field, .ap-check-field').forEach(clearError);
+    let first = null;
+    Object.entries(errors).forEach(([key, texts]) => {
+      const [name, index] = key.split('.');
+      const picker = form.querySelector(`[data-picker="${name}"]`);
+      const field = picker ? picker.querySelector('[data-picker-open]') : fieldFor(name);
+      if (!field) return;
+      const box = picker || field.closest('.ap-field, .ap-check-field') || field.parentElement;
+      const line = message(texts[0]);
+      if (![...box.querySelectorAll('.ap-error')].some((other) => other.textContent === line.textContent)) box.append(line);
+      if (picker) {
+        picker.querySelectorAll('[data-picked] > li')[index]?.classList.add('is-wrong');
+      } else {
+        line.id = `${field.id}-error`;
+        field.setAttribute('aria-invalid', 'true');
+        describe(field, line.id, true);
+      }
+      box.closest('details').open = true;
+      if (!first || field.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) first = field;
+    });
+    countErrors();
+    if (first) {
+      showView('edit');
+      first.focus({ preventScroll: true });
+      first.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+    }
+  };
+
+  /* ---------- Changes in the form ---------- */
+  const syncSwitches = () => form.querySelectorAll('[data-part-state]').forEach((badge) => {
+    const on = fieldFor(badge.dataset.partState).checked;
+    badge.textContent = on ? 'On' : 'Off';
+    badge.classList.toggle('is-good', on);
+  });
+  const syncLink = () => {
+    const chosen = form.querySelector('[name="maker_link"]:checked')?.value;
+    form.querySelectorAll('[data-link-choice]').forEach((box) => { box.hidden = box.dataset.linkChoice !== chosen; });
+  };
+  form.addEventListener('input', (event) => {
+    if (event.target.type === 'file') return;
+    clearError(event.target.closest('.ap-field, .ap-check-field'));
+    syncSwitches();
+    syncLink();
+    showState();
+    refreshSoon(partOf(event.target));
+  });
+  form.addEventListener('change', (event) => {
+    if (event.target.type !== 'file') return;
+    const { name, files } = event.target;
+    clearError(event.target.closest('.ap-field'));
+    if (photoUrls[name]) URL.revokeObjectURL(photoUrls[name]);
+    photoUrls[name] = files[0] ? URL.createObjectURL(files[0]) : null;
+    if (files[0]) fieldFor(`remove_${name}`).checked = false;
+    showState();
+    shownParts = shownParts.map(() => '');
+    refreshSoon(partOf(event.target));
+  });
+
+  /* ---------- Choosing stories and stones ---------- */
+  const search = chooser.querySelector('[data-chooser-search]');
+  const list = chooser.querySelector('[data-chooser-list]');
+  const chooserNote = chooser.querySelector('[data-chooser-note]');
+  let picker = null;
+  let results = null;
+
+  const idsIn = (box) => [...box.querySelectorAll('[data-picked] > li')].map((item) => Number(item.dataset.id));
+  const usedIds = (box) => {
+    if (box.dataset.source !== form.querySelector('[data-picker="edit_posts"]').dataset.source) return new Set(idsIn(box));
+    const linksToStory = form.querySelector('[name="maker_link"]:checked')?.value === 'story';
+    return new Set(['edit_posts', ...(linksToStory || box.dataset.picker === 'maker_story' ? ['maker_story'] : [])]
+      .flatMap((name) => idsIn(form.querySelector(`[data-picker="${name}"]`))));
+  };
+  const syncPicker = (box) => {
+    const items = [...box.querySelectorAll('[data-picked] > li')];
+    const limit = Number(box.dataset.limit);
+    items.forEach((item, index) => {
+      const up = item.querySelector('[data-move="-1"]');
+      const down = item.querySelector('[data-move="1"]');
+      if (up) up.disabled = index === 0;
+      if (down) down.disabled = index === items.length - 1;
+    });
+    const line = box.querySelector('[data-picker-note]');
+    const fills = box.dataset.picker === 'edit_posts' && items.length < limit ? ' The newest stories fill the other places.' : '';
+    line.textContent = items.length === 0 ? line.dataset.empty : limit === 1 ? '' : `${items.length} of ${limit} chosen.${fills}`;
+    const open = box.querySelector('[data-picker-open]');
+    open.disabled = limit > 1 && items.length >= limit;
+    open.lastChild.textContent = limit === 1 && items.length ? ' Choose another one' : ` ${box.dataset.choose}`;
+  };
+  const picked = (box) => {
+    clearError(box);
+    syncPicker(box);
+    showState();
+    refreshSoon(partOf(box));
+  };
+  const icon = (name) => {
+    const mark = document.createElement('i');
+    mark.className = `bi ${name}`;
+    mark.setAttribute('aria-hidden', 'true');
+    return mark;
+  };
+  const photo = (item) => {
+    const box = document.createElement('span');
+    box.className = 'journal-picked-photo';
+    if (item.image) {
+      const image = new Image();
+      image.alt = '';
+      image.loading = 'lazy';
+      image.src = item.image;
+      box.append(image);
+    } else {
+      box.append(icon('bi-image'));
+    }
+    return box;
+  };
+  const words = (item) => {
+    const box = document.createElement('span');
+    box.className = 'journal-picked-text';
+    const title = document.createElement('strong');
+    title.textContent = item.title;
+    const detail = document.createElement('small');
+    detail.textContent = item.detail;
+    box.append(title, detail);
+    return box;
+  };
+  const tool = (label, mark, data) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ap-icon-btn';
+    button.setAttribute('aria-label', label);
+    Object.assign(button.dataset, data);
+    button.append(icon(mark));
+    return button;
+  };
+  const addItem = (box, item) => {
+    const row = document.createElement('li');
+    row.dataset.id = item.id;
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = box.dataset.input;
+    input.value = item.id;
+    const tools = document.createElement('span');
+    tools.className = 'journal-picked-tools';
+    if (Number(box.dataset.limit) > 1) {
+      tools.append(tool(`Move ${item.title} up`, 'bi-arrow-up', { move: '-1' }), tool(`Move ${item.title} down`, 'bi-arrow-down', { move: '1' }));
+    }
+    const remove = tool(`Remove ${item.title}`, 'bi-x-lg', { drop: '' });
+    remove.classList.add('is-danger');
+    tools.append(remove);
+    row.append(input, photo(item), words(item), tools);
+    const target = box.querySelector('[data-picked]');
+    if (Number(box.dataset.limit) === 1) target.replaceChildren(row); else target.append(row);
+  };
+
+  const load = async () => {
+    results?.abort();
+    results = new AbortController();
+    const { signal } = results;
+    chooserNote.textContent = 'Loading…';
+    try {
+      const response = await fetch(`${picker.dataset.source}?q=${encodeURIComponent(search.value.trim())}`, { signal, redirect: 'error', headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(String(response.status));
+      const { data } = await response.json();
+      const used = usedIds(picker);
+      list.replaceChildren(...data.map((item) => {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.append(photo(item), words(item));
+        if (used.has(item.id)) {
+          button.disabled = true;
+          button.querySelector('small').textContent = 'Already chosen';
+        }
+        button.addEventListener('click', () => {
+          const box = picker;
+          addItem(box, item);
+          chooser.close();
+          picked(box);
+        });
+        row.append(button);
+        return row;
+      }));
+      chooserNote.textContent = data.length === 0 ? 'Nothing found. Try another word.' : data.length === 24 ? 'Showing the first 24. Search to find others.' : '';
+    } catch (error) {
+      if (error.name !== 'AbortError') chooserNote.textContent = 'The list did not load. Check your connection and try again.';
+    }
+  };
+  let searchTimer = null;
+  search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(load, 250); });
+  search.addEventListener('keydown', (event) => { if (event.key === 'Enter') event.preventDefault(); });
+  chooser.querySelector('[data-chooser-close]').addEventListener('click', () => chooser.close());
+  chooser.addEventListener('click', (event) => { if (event.target === chooser) chooser.close(); });
+  chooser.addEventListener('close', () => {
+    const open = picker?.querySelector('[data-picker-open]');
+    (open?.disabled ? picker.querySelector('[data-picked] > li:last-child [data-drop]') : open)?.focus();
+  });
+
+  form.querySelectorAll('[data-picker]').forEach((box) => {
+    syncPicker(box);
+    box.querySelector('[data-picker-open]').addEventListener('click', () => {
+      picker = box;
+      chooser.querySelector('[data-chooser-title]').textContent = box.dataset.choose;
+      search.value = '';
+      list.replaceChildren();
+      chooser.showModal();
+      search.focus();
+      load();
+    });
+    box.querySelector('[data-picked]').addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      const item = button?.closest('li');
+      if (!item) return;
+      if ('drop' in button.dataset) {
+        item.remove();
+        picked(box);
+        box.querySelector('[data-picker-open]').focus();
         return;
       }
-      makerPanel.querySelectorAll('input, textarea, select').forEach(function (field) {
-        if (field.type === 'file') {
-          return;
-        }
-        if (field.type === 'checkbox' || field.type === 'radio') {
-          field.checked = field.dataset.journalInitial === '1';
-          return;
-        }
-        if (typeof field.dataset.journalInitial === 'string') {
-          field.value = field.dataset.journalInitial;
-        }
-      });
-      clearMakerSelection();
-      renderMakerFace();
-      paintMakerMode();
-      renderMakerPreview();
-      updateDirty();
-    });
-  }
-
-  var previewDialog = root.querySelector('[data-preview-dialog]');
-  var previewReturn = null;
-
-  function closePreview() {
-    if (!previewDialog || !previewDialog.open) {
-      return;
-    }
-    previewDialog.close();
-    if (previewReturn && previewReturn.focus) {
-      previewReturn.focus();
-    }
-    previewReturn = null;
-  }
-
-  function openPreview(opener) {
-    if (!previewDialog) {
-      return;
-    }
-    previewReturn = opener || null;
-    syncCopy();
-    renderStories();
-    previewDialog.showModal();
-  }
-
-  document.querySelectorAll('[data-preview-open]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      openPreview(button);
+      if (button.dataset.move === '-1') item.previousElementSibling?.before(item);
+      else item.nextElementSibling?.after(item);
+      picked(box);
+      (button.disabled ? item.querySelector('[data-move]:not(:disabled)') : button)?.focus();
     });
   });
-  if (previewDialog) {
-    var previewClose = previewDialog.querySelector('[data-preview-close]');
-    if (previewClose) {
-      previewClose.addEventListener('click', closePreview);
-    }
-    previewDialog.addEventListener('click', function (event) {
-      if (event.target === previewDialog) {
-        closePreview();
+
+  /* ---------- Save ---------- */
+  const afterSave = (photos, sentFiles) => {
+    Object.entries(photos).forEach(([name, photoState]) => {
+      const input = fieldFor(name);
+      const file = input.files[0];
+      const box = input.closest('[data-photo]');
+      const image = box.querySelector('[data-photo-image]');
+      image.dataset.saved = photoState.url;
+      if (!file || file === sentFiles[name]) {
+        input.value = '';
+        image.src = photoState.url;
+        box.querySelector('[data-photo-note]').textContent = '';
+        fieldFor(`remove_${name}`).checked = false;
+        if (photoUrls[name]) URL.revokeObjectURL(photoUrls[name]);
+        photoUrls[name] = null;
       }
+      form.querySelector(`[data-photo-remove="${name}"]`).hidden = !photoState.own;
     });
-    previewDialog.addEventListener('cancel', function (event) {
-      event.preventDefault();
-      closePreview();
-    });
-  }
-
-  var initial = normalizeSection(root.dataset.openSection || 'cover');
-  if (root.dataset.lock !== '1') {
-    var hash = window.location.hash.replace(/^#/, '');
-    if (hash) {
-      initial = normalizeSection(hash);
+  };
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (saving) return;
+    saving = true;
+    say('Saving…', 'dirty');
+    saveButton.setAttribute('aria-busy', 'true');
+    const data = new FormData(form);
+    const sentFiles = Object.fromEntries(Object.keys(photoTargets).map((name) => [name, fieldFor(name).files[0]]));
+    const sent = JSON.stringify(entries(false));
+    let problem = null;
+    try {
+      const response = await fetch(form.action, { method: 'POST', body: data, redirect: 'error', headers: { Accept: 'application/json' } });
+      if (response.ok) {
+        const { photos } = await response.json();
+        form.querySelectorAll('.ap-field, .ap-check-field').forEach(clearError);
+        root.closest('main').querySelectorAll('.ap-alert.is-bad').forEach((alert) => alert.remove());
+        afterSave(photos, sentFiles);
+        saved = sent;
+        shownParts = shownParts.map(() => '');
+        refresh();
+      } else if (response.status === 422) {
+        const { errors } = await response.json();
+        problem = 'Not saved. Correct the marked fields.';
+        showErrors(errors);
+      } else if (response.status === 401 || response.status === 403 || response.status === 419) {
+        problem = 'Not saved. Sign in again in a new tab, then save here.';
+      } else {
+        problem = response.status === 413 ? 'Not saved. Use smaller photos.' : 'Not saved. Try again in a moment.';
+      }
+    } catch (error) {
+      problem = 'Not saved. Check your connection and try again.';
     }
-  }
-  showSection(initial, false);
-  renderSlots();
-  renderEditPreview();
-  renderCloserPreview();
-  renderMakerFace();
-  paintMakerMode();
-  renderMakerPreview();
-  updateDirty();
+    saving = false;
+    saveButton.removeAttribute('aria-busy');
+    if (problem) say(problem, 'error'); else showState();
+  });
 
-  var errors = root.querySelector('[data-journal-errors]');
-  if (errors) {
-    errors.focus();
-  }
+  /* A form that came back with mistakes was not saved yet. */
+  syncLink();
+  syncSwitches();
+  countErrors();
+  saved = root.querySelector('.ap-error') ? '' : state();
+  showState();
+  if (root.querySelector('.ap-error')) say('Not saved. Correct the marked fields.', 'error');
+  root.classList.add('is-ready');
+  fit();
 })();

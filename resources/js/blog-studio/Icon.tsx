@@ -29,6 +29,9 @@ export function blockIcon(type: string): IconName {
   const icons: Record<string, IconName> = {
     paragraph: 'pilcrow',
     heading: 'heading',
+    list: 'list',
+    quote: 'quote',
+    video: 'play',
     image: 'image',
     splitSection: 'columns',
     productSpotlight: 'box',

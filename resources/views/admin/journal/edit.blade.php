@@ -1,378 +1,147 @@
 @php
-    $selectedEdit = array_values((array) old('edit_posts', $journal->edit_post_ids ?? []));
-    $selectedCloser = array_values((array) old('closer_posts', $journal->closer_post_ids ?? []));
-    $sections = [
-        'cover' => 'Cover',
-        'featured' => 'Featured story',
+    $partFields = [
+        'cover' => ['eyebrow', 'heading_lead', 'heading_emphasis', 'introduction', 'cover_button', 'caption', 'cover_image_alt', 'cover', 'remove_cover'],
+        'edit' => ['edit_kicker', 'edit_heading', 'edit_posts', 'edit_posts.*'],
+        'shop' => ['shop_enabled', 'shop_kicker', 'shop_heading', 'shop_button', 'shop_products', 'shop_products.*'],
+        'people' => ['maker_enabled', 'maker_eyebrow', 'maker_heading', 'maker_body', 'maker_label', 'maker_link', 'maker_path', 'maker_story', 'maker_image_alt', 'maker_photo', 'remove_maker_photo'],
+        'closer' => ['closer_enabled', 'closer_kicker', 'closer_heading', 'closer_category_id'],
+        'list' => ['list_heading'],
     ];
-    $errorTabs = [
-        'eyebrow' => 'cover',
-        'heading_lead' => 'cover',
-        'heading_emphasis' => 'cover',
-        'introduction' => 'cover',
-        'caption' => 'cover',
-        'cover_image_alt' => 'cover',
-        'cover' => 'cover',
-        'remove_cover' => 'cover',
-        'edit_kicker' => 'featured',
-        'edit_heading' => 'featured',
-        'edit_posts' => 'featured',
-        'closer_kicker' => 'cover',
-        'closer_heading' => 'cover',
-        'closer_posts' => 'cover',
-        'maker_post_id' => 'cover',
-        'maker_eyebrow' => 'cover',
-        'maker_heading' => 'cover',
-        'maker_body' => 'cover',
-        'maker_label' => 'cover',
-        'maker_path' => 'cover',
-        'maker_image_alt' => 'cover',
-        'maker_image' => 'cover',
-        'remove_maker_image' => 'cover',
+    $opens = fn (string $part): bool => $errors->hasAny($partFields[$part]) || ($part === 'cover' && ! $errors->any());
+    $isOn = fn (string $field): bool => session()->hasOldInput() ? (bool) old($field) : $settings->{$field};
+    $link = old('maker_link', $settings->maker_post_id ? 'story' : 'page');
+    $photos = [
+        'cover' => ['own' => filled($settings->cover_image), 'standard' => \App\Models\JournalSetting::COVER_IMAGE, 'current' => $settings->cover_image],
+        'maker_photo' => ['own' => filled($settings->maker_image), 'standard' => \App\Models\JournalSetting::PEOPLE_IMAGE, 'current' => $settings->maker_image],
     ];
-    $openSection = 'cover';
-    foreach ($errors->keys() as $key) {
-        $root = explode('.', (string) $key)[0];
-        if (isset($errorTabs[$root])) {
-            $openSection = $errorTabs[$root];
-            break;
-        }
-    }
-    $saved = ! $errors->any() && session('status') === 'Journal page saved.';
-    $saveMode = $errors->any() ? 'error' : ($saved ? 'saved' : 'loaded');
-    $saveLabel = $saveMode === 'error' ? 'Check the highlighted fields' : 'All changes saved';
-    $saveIcon = $saveMode === 'error' ? 'bi-exclamation-circle' : 'bi-check-circle';
-    $draftEyebrow = (string) old('eyebrow', $journal->eyebrow);
-    $draftLead = (string) old('heading_lead', $journal->heading_lead);
-    $draftEmphasis = (string) old('heading_emphasis', $journal->heading_emphasis);
-    $draftIntro = (string) old('introduction', $journal->introduction);
-    $previewFeature = $preview['featured'];
-    $previewStories = $preview['stories'];
-    $previewMode = $errors->any()
-        ? 'Showing what you typed. It has not been saved.'
-        : 'Showing the saved page.';
-    $coverFile = is_string($journal->cover_image) && $journal->cover_image !== ''
-        ? basename(str_replace('\\', '/', $journal->cover_image))
-        : null;
-    $featuredValue = (string) ($selectedEdit[0] ?? '');
-    $featuredPost = $featuredValue !== '' ? $posts->firstWhere('id', (int) $featuredValue) : null;
 @endphp
-<x-admin.layout title="Journal page" description="Choose the story at the top of the public journal and the introduction that goes with it. Both tabs are saved together.">
+<x-admin.layout title="Blog page" description="Change the texts, photos, stories and stones on the blog page. Visitors see your changes when you save.">
   @push('head')
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-    <link href="{{ asset('assets/css/admin-editors.css') }}?v=1" rel="stylesheet">
-    <script>
-    document.documentElement.classList.add('journal-editor-enhanced');
-    @if(! $errors->any())
-    (function () {
-      var sections = { cover: 'cover', overview: 'cover', closer: 'cover', maker: 'cover', featured: 'featured', edit: 'featured' };
-      var section = sections[location.hash.slice(1)];
-      if (section) document.documentElement.dataset.journalSection = section;
-    })();
-    @endif
-    </script>
+    <link href="{{ asset('assets/css/admin-editors.css') }}?v=2" rel="stylesheet">
   @endpush
-
   <x-slot:actions>
-    <button class="ap-btn" type="button" data-preview-open><i class="bi bi-eye" aria-hidden="true"></i> Preview</button>
-    <a class="ap-btn" href="{{ url('/blog') }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> View public journal</a>
+    <a class="ap-btn" href="{{ route('admin.posts.index') }}">Articles</a>
+    <a class="ap-btn" href="{{ url('/blog') }}" target="_blank" rel="noopener">View the blog <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
   </x-slot:actions>
 
-  <div data-journal-studio data-open-section="{{ $openSection }}" data-lock="{{ $errors->any() ? '1' : '0' }}" data-save-mode="{{ $saveMode }}">
-    @if($errors->any())
-      <div class="ap-alert is-bad" role="alert" tabindex="-1" data-journal-errors>
-        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-        <div>
-          <strong>Check the highlighted fields.</strong>
-          <ul>
-            @foreach($errors->all() as $error)
-              <li>{{ $error }}</li>
-            @endforeach
-          </ul>
-        </div>
-      </div>
-    @endif
+  @unless($hasStories)
+    <x-admin.alert tone="info">No story is published yet. Visitors see the cover and a message that stories are on the way.</x-admin.alert>
+  @endunless
 
-    <form id="journal-settings" method="post" enctype="multipart/form-data" action="{{ route('admin.journal.update') }}">
+  <div class="journal-editor" data-journal-editor data-view="edit">
+    <div class="ap-tabs journal-editor-tabs" role="tablist" aria-label="Edit or preview">
+      <button type="button" role="tab" id="journal-tab-edit" aria-controls="journal-edit" aria-selected="true" data-view-tab="edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</button>
+      <button type="button" role="tab" id="journal-tab-preview" aria-controls="journal-preview" aria-selected="false" tabindex="-1" data-view-tab="preview"><i class="bi bi-eye" aria-hidden="true"></i> Preview</button>
+    </div>
+
+    <form id="journal-edit" class="journal-editor-form" method="post" action="{{ route('admin.journal.update') }}" enctype="multipart/form-data" novalidate data-journal-form>
       @csrf
       @method('PUT')
-      <div class="ap-card journal-main">
-        <div class="ap-tabs" role="tablist" aria-label="Journal page sections" data-section-nav>
-          @foreach($sections as $key => $label)
-            <button type="button" role="tab" id="journal-tab-{{ $key }}" data-section-tab="{{ $key }}" aria-controls="journal-panel-{{ $key }}" aria-selected="{{ $openSection === $key ? 'true' : 'false' }}" tabindex="{{ $openSection === $key ? '0' : '-1' }}">{{ $label }}</button>
-          @endforeach
+      <p class="ap-help">The grey text in a field is the standard wording. It is used when you leave the field empty. Lines marked optional stay empty.</p>
+
+      <x-admin.page-part part="cover" number="1" title="Cover" :open="$opens('cover')">
+        <x-admin.input label="Small label" name="eyebrow" :value="$settings->eyebrow" :placeholder="$standard['eyebrow']" />
+        <x-admin.input label="Heading" name="heading_lead" :value="$settings->heading_lead" :placeholder="$standard['heading_lead']" />
+        <x-admin.input label="Second line of the heading, in italics (optional)" name="heading_emphasis" :value="$settings->heading_emphasis" />
+        <x-admin.input label="Text" name="introduction" rows="4" :value="$settings->introduction" :placeholder="$standard['introduction']" />
+        <x-admin.input label="Button" name="cover_button" :value="$settings->cover_button" :placeholder="$standard['cover_button']" help="It scrolls down to the stories." />
+        <x-admin.photo-field label="Photo" name="cover" :current="$photos['cover']['current'] ?: $photos['cover']['standard']" help="JPG, PNG or WebP, up to 5 MB. A wide photo works best (3:2)." />
+        <div data-photo-remove="cover" data-standard="{{ asset($photos['cover']['standard']) }}" @if(! $photos['cover']['own']) hidden @endif>
+          <x-admin.check label="Go back to the standard photo" name="remove_cover" />
         </div>
+        <x-admin.input label="Photo description" name="cover_image_alt" :value="$settings->cover_image_alt" :placeholder="$standard['cover_image_alt']" help="For people who cannot see the photo. Needed when you use your own photo." />
+        <x-admin.input label="Caption under the photo (optional)" name="caption" :value="$settings->caption" />
+      </x-admin.page-part>
 
-        <section id="journal-panel-cover" class="journal-panel{{ $openSection === 'cover' ? ' is-open' : '' }}" data-journal-panel="cover" role="tabpanel" aria-labelledby="journal-tab-cover">
-          <p class="ap-card-note">Visitors do not see this introduction at the moment. The public journal opens with the featured story and the list of articles. The words are kept here and appear in the preview.</p>
-          <div class="ap-card-body journal-cover">
-            <div class="ap-form">
-              <h2>Introduction</h2>
-              <x-admin.input label="Small line above the heading" name="eyebrow" id="eyebrow" :value="$journal->eyebrow" maxlength="80" required />
-              <div class="ap-form-row">
-                <x-admin.input label="Heading" name="heading_lead" id="heading_lead" :value="$journal->heading_lead" maxlength="80" required />
-                <x-admin.input label="Heading, in italics" name="heading_emphasis" id="heading_emphasis" :value="$journal->heading_emphasis" maxlength="80" required />
-              </div>
-              <x-admin.input label="Introduction" name="introduction" id="introduction" :value="$journal->introduction" rows="5" maxlength="500" required />
-            </div>
-            <div class="ap-form">
-              <div>
-                <h2>Share image</h2>
-                <p class="ap-help">Shown when the page is shared and the featured story has no photo.</p>
-              </div>
-              <div class="ap-photo">
-                <div class="ap-photo-frame">
-                  @if($journal->cover_image || $preview['standard_cover'])
-                    <img src="{{ $journal->cover_image ? asset($journal->cover_image) : $preview['standard_cover'] }}" alt="">
-                  @else
-                    <span>No photo yet</span>
-                  @endif
-                </div>
-                <div class="ap-form">
-                  <p>{{ $journal->cover_image ? 'Your photo: '.$coverFile : 'The standard cover photo.' }}</p>
-                  @if($journal->cover_image)
-                    <label class="ap-check" for="remove_cover"><input id="remove_cover" type="checkbox" name="remove_cover" value="1" @checked(old('remove_cover'))> Use the standard cover photo</label>
-                  @endif
-                </div>
-              </div>
-              <div class="ap-field">
-                <label class="ap-label" for="cover">Replace the share image</label>
-                <div class="ap-drop" data-cover-drop>
-                  <i class="bi bi-image" aria-hidden="true"></i>
-                  <p>Drop a photo here, or choose one.</p>
-                  <input class="ap-input" id="cover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-help" @if($errors->has('cover')) aria-invalid="true" @endif>
-                </div>
-                <p class="ap-help" id="cover-help">JPG, PNG or WebP, up to 5 MB.</p>
-                @error('cover')<p class="ap-error" id="cover-error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{{ $message }}</p>@enderror
-                <p class="ap-error" id="cover-client-error" role="alert" data-cover-file-error hidden></p>
-              </div>
-              <div class="ap-photo" data-cover-selected hidden>
-                <div class="ap-photo-frame"><img data-cover-selected-image alt=""></div>
-                <div class="ap-form">
-                  <p><strong data-cover-selected-name></strong><br>This photo is used after you save.</p>
-                  <div class="ap-actions"><button class="ap-btn is-small" type="button" data-cover-cancel>Remove the chosen photo</button></div>
-                </div>
-              </div>
-              <x-admin.input label="Photo description" name="cover_image_alt" id="cover_image_alt" :value="$journal->cover_image_alt" maxlength="180" help="Read aloud to visitors who cannot see the photo." />
-              <x-admin.input label="Photo caption" name="caption" id="caption" :value="$journal->caption" maxlength="180" help="Kept with the page. Visitors do not see it at the moment." />
-            </div>
-          </div>
-        </section>
+      <x-admin.page-part part="browse" number="2" title="Topic buttons and search">
+        <p>The buttons show every topic that is switched on and has a published story.</p>
+        <p><a class="ap-btn" href="{{ route('admin.post-categories.index') }}">Manage topics</a></p>
+      </x-admin.page-part>
 
-        <section id="journal-panel-featured" class="journal-panel{{ $openSection === 'featured' ? ' is-open' : '' }}" data-journal-panel="featured" role="tabpanel" aria-labelledby="journal-tab-featured">
-          <div class="ap-card-body ap-form">
-            <div>
-              <h2>Featured story</h2>
-              <p class="ap-help">The large story at the top of the public journal. Leave it blank to feature the latest published story that has a photo. A hidden article is skipped.</p>
-            </div>
-            <p data-featured-resolved>
-              @if(is_array($previewFeature))
-                The public journal features “{{ $previewFeature['title'] }}”.
-              @else
-                No published story is available to feature.
-              @endif
-            </p>
-            <div class="journal-slot" data-featured-slot data-edit-slot="0">
-              <div class="journal-slot-face" data-slot-face>
-                @if(! $featuredPost)
-                  <div>
-                    <p class="journal-slot-title">Latest published story</p>
-                    <p class="ap-help">No story is chosen, so the latest one with a photo is used.</p>
-                  </div>
-                  <button class="ap-btn" type="button" data-slot-choose>Choose a story</button>
-                @else
-                  <div>
-                    <p class="journal-slot-title">{{ $featuredPost->title }}</p>
-                    <p class="ap-help">{{ $featuredPost->is_published ? 'Featured on the public journal.' : 'Hidden. The public page skips it.' }}</p>
-                  </div>
-                  <div class="ap-actions">
-                    <button class="ap-btn" type="button" data-slot-choose>Change</button>
-                    <button class="ap-btn" type="button" data-slot-clear>Use latest story</button>
-                  </div>
-                @endif
-              </div>
-              <div class="ap-field journal-slot-select">
-                <label class="ap-label" for="edit-post-0">Featured story</label>
-                <select class="ap-select" id="edit-post-0" name="edit_posts[]" @if($errors->has('edit_posts.0')) aria-invalid="true" aria-describedby="edit-post-0-error" @endif>
-                  <option value="">Not chosen</option>
-                  @foreach($posts as $post)
-                    <option value="{{ $post->id }}" @selected($featuredValue === (string) $post->id)>{{ $post->title }}{{ $post->is_published ? '' : ' (hidden)' }}</option>
-                  @endforeach
-                </select>
-              </div>
-              @error('edit_posts.0')<p class="ap-error" id="edit-post-0-error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>{{ $message }}</p>@enderror
-            </div>
-           <div hidden>
-             <input id="edit_kicker" name="edit_kicker" value="{{ old('edit_kicker', $journal->edit_kicker) }}">
-             <input id="edit_heading" name="edit_heading" value="{{ old('edit_heading', $journal->edit_heading) }}">
-             @for($slot = 1; $slot < 3; $slot++)
-               @php $slotValue = (string) ($selectedEdit[$slot] ?? ''); @endphp
-               <select id="edit-post-{{ $slot }}" name="edit_posts[]" data-preserved-edit>
-                 <option value="">Not chosen</option>
-                 @foreach($posts as $post)
-                   <option value="{{ $post->id }}" @selected($slotValue === (string) $post->id)>{{ $post->title }}{{ $post->is_published ? '' : ' (hidden)' }}</option>
-                 @endforeach
-               </select>
-             @endfor
-             <input id="closer_kicker" name="closer_kicker" value="{{ old('closer_kicker', $journal->closer_kicker) }}">
-             <input id="closer_heading" name="closer_heading" value="{{ old('closer_heading', $journal->closer_heading) }}">
-             @for($slot = 0; $slot < 2; $slot++)
-               @php $closerValue = (string) ($selectedCloser[$slot] ?? ''); @endphp
-               <select id="closer-post-{{ $slot }}" name="closer_posts[]" data-preserved-edit>
-                 <option value="">Not chosen</option>
-                 @foreach($posts as $post)
-                   <option value="{{ $post->id }}" @selected($closerValue === (string) $post->id)>{{ $post->title }}{{ $post->is_published ? '' : ' (hidden)' }}</option>
-                 @endforeach
-               </select>
-             @endfor
-             <select id="maker_post_id" name="maker_post_id">
-               <option value="">None</option>
-               @foreach($posts as $post)
-                 <option value="{{ $post->id }}" @selected((string) old('maker_post_id', $journal->maker_post_id) === (string) $post->id)>{{ $post->title }}{{ $post->is_published ? '' : ' (hidden)' }}</option>
-               @endforeach
-             </select>
-             <input id="maker_path" name="maker_path" value="{{ old('maker_path', $journal->maker_path) }}" @if($errors->has('maker_path')) aria-invalid="true" @endif>
-             <input id="maker_eyebrow" name="maker_eyebrow" value="{{ old('maker_eyebrow', $journal->maker_eyebrow) }}">
-             <input id="maker_heading" name="maker_heading" value="{{ old('maker_heading', $journal->maker_heading) }}">
-             <textarea id="maker_body" name="maker_body">{{ old('maker_body', $journal->maker_body) }}</textarea>
-             <input id="maker_label" name="maker_label" value="{{ old('maker_label', $journal->maker_label) }}">
-             <input id="maker_image_alt" name="maker_image_alt" value="{{ old('maker_image_alt', $journal->maker_image_alt) }}">
-             <input id="maker_image" name="maker_image" type="file" accept="image/jpeg,image/png,image/webp">
-             @if(old('remove_maker_image'))
-               <input type="checkbox" name="remove_maker_image" value="1" checked>
-             @endif
-           </div>
-          </div>
-        </section>
-      </div>
+      <x-admin.page-part part="edit" number="3" title="The Edit" :open="$opens('edit')" text="Three featured stories. The first one is shown large. The home page shows the same three.">
+        <x-admin.input label="Small label" name="edit_kicker" :value="$settings->edit_kicker" :placeholder="$standard['edit_kicker']" />
+        <x-admin.input label="Heading" name="edit_heading" :value="$settings->edit_heading" :placeholder="$standard['edit_heading']" />
+        <x-admin.picker label="Stories" name="edit_posts" :items="$editPosts" :limit="\App\Services\JournalLanding::EDIT_SIZE" :source="route('admin.journal.stories')" choose="Choose a story" empty="No story chosen. The newest stories are shown." />
+      </x-admin.page-part>
 
-      <div class="ap-save">
-        <p class="ap-save-note is-{{ $saveMode }}" data-save-state role="status">
-          <i class="bi {{ $saveIcon }}" data-save-icon aria-hidden="true"></i>
-          <span data-save-label>{{ $saveLabel }}</span>
-        </p>
-        <button class="ap-btn" type="button" data-discard disabled>Discard changes</button>
-        <button class="ap-btn ap-btn-primary" type="submit">Save journal page</button>
-      </div>
+      <x-admin.page-part part="shop" number="4" title="Shop row" switch="shop_enabled" :on="$isOn('shop_enabled')" :open="$opens('shop')" text="Stones from the catalogue. The same row is shown under every story.">
+        <input type="hidden" name="shop_enabled" value="0">
+        <x-admin.check label="Show this part" name="shop_enabled" :checked="$settings->shop_enabled" />
+        <x-admin.input label="Small label" name="shop_kicker" :value="$settings->shop_kicker" :placeholder="$standard['shop_kicker']" />
+        <x-admin.input label="Heading" name="shop_heading" :value="$settings->shop_heading" :placeholder="$standard['shop_heading']" />
+        <x-admin.input label="Button" name="shop_button" :value="$settings->shop_button" :placeholder="$standard['shop_button']" />
+        <x-admin.picker label="Stones" name="shop_products" :items="$shopProducts" :limit="\App\Services\JournalLanding::SHOP_LIMIT" :source="route('admin.journal.products')" choose="Choose a stone" empty="No stone chosen. The newest four are shown." />
+      </x-admin.page-part>
+
+      <x-admin.page-part part="people" number="5" title="People panel" switch="maker_enabled" :on="$isOn('maker_enabled')" :open="$opens('people')" text="A photo and a short text about the people behind the stone.">
+        <input type="hidden" name="maker_enabled" value="0">
+        <x-admin.check label="Show this part" name="maker_enabled" :checked="$settings->maker_enabled" />
+        <fieldset class="ap-fieldset">
+          <legend class="ap-label">The button opens</legend>
+          <label class="ap-check"><input type="radio" name="maker_link" value="page" @checked($link !== 'story')> A page on this website</label>
+          <label class="ap-check"><input type="radio" name="maker_link" value="story" @checked($link === 'story')> A story</label>
+        </fieldset>
+        <div data-link-choice="page" @if($link === 'story') hidden @endif>
+          <x-admin.input label="Page address" name="maker_path" :value="$settings->maker_path" placeholder="/aboutus" list="journal-pages" help="The part after the website name, for example /contact." />
+          <datalist id="journal-pages"><option value="/aboutus">About us</option><option value="/contact">Contact us</option><option value="/products">Our stones</option><option value="/samples">Samples</option></datalist>
+        </div>
+        <div data-link-choice="story" @if($link !== 'story') hidden @endif>
+          <x-admin.picker label="Story" name="maker_story" :items="$makerStory" :multiple="false" :ordered="false" :source="route('admin.journal.stories')" choose="Choose a story" empty="No story chosen. Its title, summary and photo are used where you leave a field empty." />
+        </div>
+        <x-admin.input label="Small label" name="maker_eyebrow" :value="$settings->maker_eyebrow" :placeholder="$standard['maker_eyebrow']" />
+        <x-admin.input label="Heading" name="maker_heading" :value="$settings->maker_heading" :placeholder="$standard['maker_heading']" />
+        <x-admin.input label="Text" name="maker_body" rows="4" :value="$settings->maker_body" :placeholder="$standard['maker_body']" />
+        <x-admin.input label="Button" name="maker_label" :value="$settings->maker_label" :placeholder="$standard['maker_label']" />
+        <x-admin.photo-field label="Photo" name="maker_photo" :current="$photos['maker_photo']['current'] ?: $photos['maker_photo']['standard']" help="JPG, PNG or WebP, up to 5 MB." />
+        <div data-photo-remove="maker_photo" data-standard="{{ asset($photos['maker_photo']['standard']) }}" @if(! $photos['maker_photo']['own']) hidden @endif>
+          <x-admin.check label="Go back to the standard photo" name="remove_maker_photo" />
+        </div>
+        <x-admin.input label="Photo description" name="maker_image_alt" :value="$settings->maker_image_alt" :placeholder="$standard['maker_image_alt']" help="For people who cannot see the photo. Needed when you use your own photo." />
+      </x-admin.page-part>
+
+      <x-admin.page-part part="closer" number="6" title="A Closer Look" switch="closer_enabled" :on="$isOn('closer_enabled')" :open="$opens('closer')" text="The two newest stories from one topic that are not already shown higher on the page.">
+        <input type="hidden" name="closer_enabled" value="0">
+        <x-admin.check label="Show this part" name="closer_enabled" :checked="$settings->closer_enabled" />
+        <x-admin.select label="Topic" name="closer_category_id" :options="['' => 'Choose a topic'] + $closerTopics->all()" :value="$settings->closer_category_id" help="This part stays hidden until you choose a topic." />
+        <x-admin.input label="Small label" name="closer_kicker" :value="$settings->closer_kicker" :placeholder="$standard['closer_kicker']" />
+        <x-admin.input label="Heading" name="closer_heading" :value="$settings->closer_heading" placeholder="The name of the topic" />
+      </x-admin.page-part>
+
+      <x-admin.page-part part="list" number="7" title="All other stories" :open="$opens('list')" text="Every story that is not shown higher on the page, newest first.">
+        <x-admin.input label="Heading" name="list_heading" :value="$settings->list_heading" :placeholder="$standard['list_heading']" />
+      </x-admin.page-part>
+
+      <x-admin.save-bar label="Save changes" />
     </form>
 
-    <dialog class="ap-dialog is-wide" data-preview-dialog aria-labelledby="journal-preview-title">
-      <div class="ap-dialog-bar">
-        <h2 id="journal-preview-title">Journal preview</h2>
-        <div class="ap-actions">
-          <x-admin.device-switch desktop='data-cover-device="desktop"' mobile='data-cover-device="mobile"' />
-          <button class="ap-icon-btn" type="button" data-preview-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    <section id="journal-preview" class="journal-editor-preview" aria-label="Preview" data-preview data-preview-url="{{ route('admin.journal.preview') }}">
+      <div class="journal-preview-bar">
+        <div class="ap-device" role="group" aria-label="Preview size">
+          <button type="button" data-device="1440" aria-pressed="true"><i class="bi bi-display" aria-hidden="true"></i> Computer</button>
+          <button type="button" data-device="820" aria-pressed="false"><i class="bi bi-tablet" aria-hidden="true"></i> Tablet</button>
+          <button type="button" data-device="390" aria-pressed="false"><i class="bi bi-phone" aria-hidden="true"></i> Phone</button>
         </div>
+        <p class="ap-help" role="status" data-preview-note>Showing the saved page</p>
       </div>
-      <div class="ap-dialog-scroll journal-preview-body">
-        <p class="ap-help"><span data-preview-mode>{{ $previewMode }}</span> This is close to the public page, not an exact copy. It shows up to {{ $preview['story_limit'] }} of the latest stories, and the public page lists {{ $preview['page_size'] }}.</p>
-        <div class="journal-preview-paper" data-preview-paper>
-          <div class="journal-preview-intro">
-            <div>
-              <p class="journal-preview-eyebrow" data-preview-eyebrow>{{ $draftEyebrow }}</p>
-              <p class="journal-preview-heading">
-                <span data-preview-lead>{{ $draftLead }}</span>
-                <em data-preview-emphasis>{{ $draftEmphasis }}</em>
-              </p>
-            </div>
-            <p class="journal-preview-lede" data-preview-intro>{{ $draftIntro }}</p>
-          </div>
-          @if($preview['empty'])
-            <div class="journal-preview-empty" data-preview-empty>
-              <h3>Stories are on the way.</h3>
-              <p>There are no published stories yet. The workshop and the stone collection are open while the journal grows.</p>
-            </div>
-          @else
-            <article class="journal-preview-feature" data-preview-feature>
-              @if(is_array($previewFeature))
-                <a class="journal-preview-feature-link" href="{{ $previewFeature['url'] }}" target="_blank" rel="noopener noreferrer">
-                  <div class="journal-preview-feature-media">
-                    @if($previewFeature['image'])
-                      <img src="{{ $previewFeature['image'] }}" alt="{{ $previewFeature['alt'] }}">
-                    @else
-                      <p class="journal-preview-nophoto">No photograph on this story.</p>
-                    @endif
-                  </div>
-                  <div class="journal-preview-feature-copy">
-                    <p class="journal-preview-kicker">Featured story
-                      @if($previewFeature['category'])
-                        <span aria-hidden="true"> / </span>{{ $previewFeature['category'] }}
-                      @endif
-                    </p>
-                    <h3 class="journal-preview-feature-title">{{ $previewFeature['title'] }}</h3>
-                    @if($previewFeature['summary'] !== '')
-                      <p class="journal-preview-summary">{{ $previewFeature['summary'] }}</p>
-                    @endif
-                    <p class="journal-preview-meta">{{ $previewFeature['minutes'] }} min read</p>
-                    <span class="journal-preview-button">Read the story</span>
-                  </div>
-                </a>
-              @endif
-            </article>
-            <section class="journal-preview-latest" aria-labelledby="journal-preview-latest-title">
-              <h3 id="journal-preview-latest-title" class="journal-preview-latest-heading">Latest stories</h3>
-              <div class="journal-preview-stories" data-preview-stories>
-                @foreach($previewStories as $story)
-                  <article class="journal-preview-story">
-                    <a href="{{ $story['url'] }}" target="_blank" rel="noopener noreferrer">
-                      <div class="journal-preview-story-media">
-                        @if($story['image'])
-                          <img src="{{ $story['image'] }}" alt="{{ $story['decorative'] ? '' : $story['alt'] }}">
-                        @else
-                          <p class="journal-preview-nophoto">No photograph</p>
-                        @endif
-                      </div>
-                      <h4 class="journal-preview-story-title">{{ $story['title'] }}</h4>
-                      @if($story['summary'] !== '')
-                        <p class="journal-preview-summary">{{ $story['summary'] }}</p>
-                      @endif
-                      <p class="journal-preview-meta">{{ $story['minutes'] }} min read</p>
-                    </a>
-                  </article>
-                @endforeach
-              </div>
-              <p class="journal-preview-none" data-preview-none @if($previewStories !== []) hidden @endif>No further published stories.</p>
-              <p class="journal-preview-more" data-preview-more @if($preview['more'] < 1) hidden @endif>@if($preview['more'] === 1)1 more published story is on the public page.@elseif($preview['more'] > 1){{ $preview['more'] }} more published stories are on the public page.@endif</p>
-            </section>
-          @endif
-        </div>
+      <div class="journal-preview-stage" data-preview-stage>
+        {{-- Without scripts in the frame, nothing in the preview can be bought, sent or counted. --}}
+        <iframe title="Preview of the blog page" src="{{ route('admin.journal.preview') }}" sandbox="allow-same-origin" data-preview-frame></iframe>
       </div>
-    </dialog>
-
-    <dialog class="ap-dialog is-wide" data-article-picker aria-labelledby="journal-picker-title" aria-describedby="journal-picker-context">
-      <div class="ap-dialog-bar">
-        <div>
-          <h2 id="journal-picker-title">Select a published story</h2>
-          <p class="ap-help" id="journal-picker-context" data-picker-context>Hidden articles are not listed.</p>
-        </div>
-        <button class="ap-icon-btn" type="button" data-picker-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-      </div>
-      <div class="ap-filters">
-        <div class="ap-field is-wide">
-          <label class="ap-label" for="journal-picker-search">Search by title</label>
-          <input class="ap-input" id="journal-picker-search" type="search" data-picker-search>
-        </div>
-        <div class="ap-field">
-          <label class="ap-label" for="journal-picker-sort">Sort by</label>
-          <select class="ap-select" id="journal-picker-sort" data-picker-sort>
-            <option value="newest">Newest</option>
-            <option value="title">Title</option>
-          </select>
-        </div>
-      </div>
-      <div class="ap-dialog-scroll journal-picker-scroll">
-        <div class="ap-gallery" data-picker-list role="group" aria-label="Published stories"></div>
-        <p data-picker-empty hidden>No published story matches that title.</p>
-      </div>
-      <div class="ap-dialog-foot">
-        <button class="ap-btn" type="button" data-picker-clear>Use latest story</button>
-        <button class="ap-btn ap-btn-primary" type="button" data-picker-use disabled>Use selected story</button>
-      </div>
-    </dialog>
+    </section>
   </div>
-  <script type="application/json" id="journal-preview-data">{!! json_encode(['cards' => $preview['cards'], 'order' => $preview['order'], 'fallbackId' => $preview['fallback_id'], 'storyLimit' => $preview['story_limit']], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) !!}</script>
+
+  <dialog class="ap-dialog journal-chooser" id="journal-chooser" aria-labelledby="journal-chooser-title">
+    <div class="journal-chooser-head">
+      <h2 id="journal-chooser-title" data-chooser-title></h2>
+      <button type="button" class="ap-icon-btn" data-chooser-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      <label class="ap-sr" for="journal-chooser-search">Search by name</label>
+      <input class="ap-input" id="journal-chooser-search" type="search" placeholder="Search by name" autocomplete="off" maxlength="100" data-chooser-search>
+    </div>
+    <p class="ap-help" role="status" data-chooser-note></p>
+    <ul class="journal-chooser-list" data-chooser-list></ul>
+  </dialog>
 
   @push('scripts')
-    <script src="{{ asset('assets/js/journal-editor.js') }}?v=10"></script>
+    <script src="{{ asset('assets/js/journal-editor.js') }}?v=11"></script>
   @endpush
 </x-admin.layout>
