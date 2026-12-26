@@ -94,7 +94,7 @@ class TradeTermsTest extends TestCase
     public function test_a_registration_is_shown_only_when_it_has_a_number(): void
     {
         $this->get('/aboutus')->assertOk()
-            ->assertSee('Registered Indian exporter: IEC 1309006687 · GST 08ASYPP8166A1Z4')
+            ->assertSeeText('Registered Indian exporter: IEC 1309006687 · GST 08ASYPP8166A1Z4')
             ->assertSee('<td>We are registered to export from India</td><td>1309006687</td>', false)
             ->assertDontSee('CAPEXIL');
 
@@ -106,7 +106,7 @@ class TradeTermsTest extends TestCase
 
         $this->assertCount(2, CompanySetting::current()->registrations);
         foreach (['/aboutus', '/contact'] as $page) {
-            $this->get($page)->assertOk()->assertSee('Registered Indian exporter: CAPEXIL EXAMPLE-1')->assertDontSee('1309006687')->assertDontSee('08ASYPP8166A1Z4');
+            $this->get($page)->assertOk()->assertSeeText('Registered Indian exporter: CAPEXIL EXAMPLE-1')->assertDontSee('1309006687')->assertDontSee('08ASYPP8166A1Z4');
         }
         $this->get('/admin/company')->assertOk()->assertSee('IEC (Importer Exporter Code)');
     }

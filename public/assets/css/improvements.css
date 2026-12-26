@@ -818,6 +818,7 @@ a.about-principle:hover{transform:none}
 .company-registrations thead th{font-size:var(--small);font-weight:600;color:var(--ris-muted)}
 .company-registrations td:last-child{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #footer .footer-top .footer-contact .footer-registrations{max-width:42ch;margin-bottom:12px;font-variant-numeric:tabular-nums}
+.footer-registrations span{white-space:nowrap}
 @media(max-width:575px){.company-registrations thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .project-caption p{margin:0}
 .project-caption dl{margin:10px 0 0}

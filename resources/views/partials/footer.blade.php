@@ -7,7 +7,7 @@
           <h4>ROYAL INDIAN EXPORTS</h4>
           <p class="footer-brand">{{ $company->brand_statement }}</p>
           @if($company->publishedRegistrations() !== [])
-            <p class="footer-registrations">Registered Indian exporter: {{ collect($company->publishedRegistrations())->map(fn (array $registration): string => $registration['short'].' '.$registration['number'])->implode(' · ') }}</p>
+            <p class="footer-registrations">Registered Indian exporter: @foreach($company->publishedRegistrations() as $registration)<span>{{ $registration['short'] }} {{ $registration['number'] }}</span>@if(! $loop->last) · @endif @endforeach</p>
           @endif
           <p>
             Rajpurohit Bhawan <br>

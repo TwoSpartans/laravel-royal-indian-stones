@@ -39,13 +39,15 @@ final class StoneComparison
     }
 
     /**
+     * The test standard and date belong to one result, so they are shown only on the stone page.
+     *
      * @return array<string, string>
      */
     private function details(Product $stone): array
     {
         $details = array_column($stone->specificationRows(), 'value', 'label');
         $finishes = $details['Finishes'] ?? $details['Finish'] ?? '';
-        unset($details['Finishes'], $details['Finish'], $details['Colour']);
+        unset($details['Finishes'], $details['Finish'], $details['Colour'], $details['Test standard'], $details['Test date']);
 
         return array_filter([
             'Colour' => (string) $stone->color,

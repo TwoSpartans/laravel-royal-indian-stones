@@ -34,7 +34,7 @@ class CategoryPageContentTest extends TestCase
             'show_comparison' => true,
             'questions' => [['question' => 'How much fits?', 'answer' => '{container_quantity}.']],
         ]);
-        $this->stone($category, 'Agra Red', ['finishes' => ['Honed'], 'thickness' => '20 mm'], 'Tiles');
+        $this->stone($category, 'Agra Red', ['finishes' => ['Honed'], 'thickness' => '20 mm', 'water_absorption' => '2.1%', 'test_standard' => 'EN 1936'], 'Tiles');
         $this->stone($category, 'Fossil Mint', ['finishes' => ['Natural', 'Sawn']], 'Tiles');
         $this->stone($category, 'Hidden Grey', ['is_published' => false], 'Tiles');
         CompanySetting::current()->fill(['container_quantity' => 'About 100 m² <approx>.'])->save();
@@ -45,7 +45,9 @@ class CategoryPageContentTest extends TestCase
             ->assertSee('<p>Port: Mundra, India. Other ports on request.</p>', false)
             ->assertSeeInOrder(['Compare the stones', '<dt>Offered In, all stones</dt><dd>Tiles</dd>', '<th scope="col">Finishes</th>', '<th scope="col">Thickness</th>', 'Agra Red</a></th>', '<td>20 mm</td>', 'Fossil Mint</a></th>', '<td>Natural, Sawn</td>', '<td>Ask us</td>'], false)
             ->assertDontSee('<th scope="col">Offered In</th>', false)
+            ->assertSee('<th scope="col">Water absorption</th>', false)
             ->assertDontSee('<th scope="col">Density</th>', false)
+            ->assertDontSee('Test standard')
             ->assertSeeInOrder(['<h3>How much fits?</h3>', '<p>About 100 m² &lt;approx&gt;.</p>'], false)
             ->assertDontSee('Hidden Grey');
     }
