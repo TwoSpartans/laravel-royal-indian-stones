@@ -5,7 +5,9 @@
   if (session()->hasOldInput()) {
       $specRows = collect(old('specs', []))->map(fn ($spec) => ['label' => $spec['label'] ?? '', 'value' => $spec['value'] ?? ''])->values();
   } else {
-      $specRows = $isEdit ? $product->specs->map(fn ($spec) => ['label' => $spec->label, 'value' => $spec->value])->values() : collect();
+      $specRows = $product->specs
+          ->reject(fn ($spec) => in_array(mb_strtolower(trim($spec->label)), \App\Models\Product::OWN_FIELD_LABELS, true))
+          ->map(fn ($spec) => ['label' => $spec->label === 'Color' ? 'Colour' : $spec->label, 'value' => $spec->value])->values();
   }
   if ($specRows->isEmpty()) {
       $specRows = collect([['label' => '', 'value' => ''], ['label' => '', 'value' => '']]);
@@ -102,9 +104,12 @@
             </x-admin.field>
             <x-admin.input label="Page address" name="slug" id="slug" :value="$product->slug" maxlength="200" autocomplete="off" help="Use letters, numbers, hyphens, or underscores. Leave it empty to build it from the name." data-product-slug :data-slug-follows-name="! $isEdit && ! session()->hasOldInput()" />
             <x-admin.input label="Colour" name="color" id="color" :value="$product->color" maxlength="120" autocomplete="off" />
-            <x-admin.input label="Finishes" name="finishes_text" id="finishes_text" :value="implode(', ', $product->finishes ?? [])" maxlength="1000" autocomplete="off" help="Separate them with commas, such as Honed, Polished. Each one becomes a filter in the catalogue." />
+            <x-admin.input label="Finishes" name="finishes_text" id="finishes_text" :value="implode(', ', $product->finishes ?? [])" maxlength="1000" autocomplete="off" help="The one list for this stone. The specification, the cards, the catalogue filters and the sample shop all use it. Separate them with commas, such as Honed, Polished." />
             <x-admin.input label="Applications" name="applications_text" id="applications_text" :value="implode(', ', $product->applications ?? [])" maxlength="1000" autocomplete="off" help="Separate them with commas, such as Paving, Wall cladding. Each one becomes a filter in the catalogue." />
           </div>
+          @if($finishDifference)
+            <x-admin.alert tone="warn">The page text names other finishes. {{ $finishDifference }} Correct the list, then write {finishes} in the text so that both stay the same.</x-admin.alert>
+          @endif
         </section>
 
         <section id="product-panel-photos" @class(['ap-card-body ap-form ap-panel', 'is-open' => $openSection === 'photos']) data-panel="photos" role="tabpanel" aria-labelledby="product-tab-photos">
@@ -190,7 +195,7 @@
             <div class="ap-form">
               <x-admin.input label="Summary" name="summary" id="summary" :value="$product->summary" rows="3" maxlength="180" help="Up to 180 characters." />
               <x-admin.input label="Product detail" name="detail" id="detail" :value="$product->detail" rows="8" help="A blank line starts a new paragraph on the product page." />
-              <x-admin.input label="Application areas" name="application" id="application" :value="$product->application" rows="6" />
+              <x-admin.input label="Application areas" name="application" id="application" :value="$product->application" rows="6" help="Write {finishes} to show the finish list from the Basics tab." />
             </div>
             <aside class="ap-page-preview" aria-label="Story preview">
               <p class="ap-help">On the product page</p>
@@ -279,6 +284,6 @@
   </dialog>
 
   @push('scripts')
-    <script src="{{ asset('assets/js/product-studio.js') }}?v=10"></script>
+    <script src="{{ asset('assets/js/product-studio.js') }}?v=11"></script>
   @endpush
 </x-admin.layout>

@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'Granite' => ['Origin', 'Color', 'Finish', 'Offered In', 'Thickness'],
-    'Marble' => ['Origin', 'Color', 'Finish', 'Offered In', 'Thickness'],
-    'Sandstone' => ['Origin', 'Color', 'Finish', 'Offered In', 'Thickness'],
-    'Limestone' => ['Origin', 'Color', 'Finish', 'Offered In', 'Thickness'],
-    'Pebbles' => ['Origin', 'Color', 'Size', 'Finish', 'Application'],
+    'Granite' => ['Origin', 'Colour', 'Offered In'],
+    'Marble' => ['Origin', 'Colour', 'Offered In'],
+    'Sandstone' => ['Origin', 'Colour', 'Offered In'],
+    'Limestone' => ['Origin', 'Colour', 'Offered In'],
+    'Pebbles' => ['Origin', 'Colour', 'Size', 'Application'],
 ];

@@ -8,9 +8,11 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductSpec;
 use App\Services\CatalogueIndex;
+use App\Services\FinishLists;
 use App\Support\AdminList;
 use App\Support\ResponsivePicture;
 use App\Support\ServedUpload;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -222,7 +224,19 @@ class ProductController extends Controller
             'categories' => Category::query()->orderBy('name')->get(),
             'specTemplates' => config('product_spec_templates', []),
             'imageDetails' => $this->imageDetails($product),
+            'finishDifference' => $this->finishDifference($product),
         ]);
+    }
+
+    /**
+     * What to tell the editor when the page text names other finishes than the finish list.
+     */
+    private function finishDifference(Product $product): ?string
+    {
+        $lists = app(FinishLists::class);
+        $difference = $lists->difference($product);
+
+        return $difference === null ? null : $lists->describe($difference);
     }
 
     /**
@@ -297,10 +311,10 @@ class ProductController extends Controller
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'is_published' => ['nullable', 'boolean'],
-            'finishes_text' => ['nullable', 'string', 'max:1000'],
+            'finishes_text' => [Rule::requiredIf(str_contains($request->input('detail').$request->input('application'), '{finishes}')), 'nullable', 'string', 'max:1000'],
             'applications_text' => ['nullable', 'string', 'max:1000'],
             'specs' => ['array'],
-            'specs.*.label' => ['nullable', 'string', 'max:120'],
+            'specs.*.label' => ['nullable', 'string', 'max:120', $this->notAnOwnField(...)],
             'specs.*.value' => ['nullable', 'string', 'max:1000'],
             'existing_images' => ['array'],
             'existing_images.*.alt' => ['nullable', 'string', 'max:255'],
@@ -311,6 +325,8 @@ class ProductController extends Controller
             'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'photo_alts' => ['array'],
             'photo_alts.*' => ['nullable', 'string', 'max:255'],
+        ], [
+            'finishes_text.required' => 'The page text shows this list where it says {finishes}. Add at least one finish.',
         ]);
 
         $category = Category::query()->findOrFail($data['category_id']);
@@ -348,6 +364,13 @@ class ProductController extends Controller
         }
 
         return $saved;
+    }
+
+    private function notAnOwnField(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (in_array(mb_strtolower(trim((string) $value)), Product::OWN_FIELD_LABELS, true)) {
+            $fail('“'.trim((string) $value).'” has a field of its own. Fill in that field and remove this row.');
+        }
     }
 
     /**

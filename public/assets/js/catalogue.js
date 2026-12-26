@@ -60,7 +60,7 @@
     material.textContent = product.category;
     const detail = document.createElement('p');
     detail.className = 'catalogue-card-detail';
-    detail.textContent = [product.color, ...product.finishes.slice(0, 2)].filter(Boolean).join(' · ');
+    detail.textContent = [product.color, product.finishes.join(', ')].filter(Boolean).join(' · ');
     body.append(title, material, detail);
     link.append(body);
     return link;

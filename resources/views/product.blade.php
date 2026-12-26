@@ -25,9 +25,7 @@
         $product->paragraphs($product->application),
     );
     $imageCount = $product->images->count();
-    $visibleSpecs = $product->specs->reject(
-        fn (\App\Models\ProductSpec $spec): bool => in_array(mb_strtolower(trim($spec->label)), ['packaging', 'lead time', 'minimum order', 'thickness'], true),
-    );
+    $specifications = $product->specificationRows();
 @endphp
 
 @section('content')
@@ -106,13 +104,13 @@
           @endif
         </div>
         <p class="product-order-note">Natural stone varies in shade and texture. Confirm the finish, dimensions and quantity with our team. <a href="{{ route('contact', ['product' => $product->slug]) }}">Prefer the full contact form?</a></p>
-        @if($visibleSpecs->isNotEmpty())
+        @if($specifications !== [])
           <p class="eyebrow product-specs-label">Specifications</p>
           <dl class="product-specs">
-            @foreach($visibleSpecs as $spec)
+            @foreach($specifications as $specification)
               <div>
-                <dt>{{ $spec->label }}</dt>
-                <dd>{{ $spec->value }}</dd>
+                <dt>{{ $specification['label'] }}</dt>
+                <dd>{{ $specification['value'] }}</dd>
               </div>
             @endforeach
           </dl>
@@ -165,10 +163,7 @@
         <div class="related-slider swiper" aria-label="Other stones to consider">
           <div class="swiper-wrapper">
             @foreach($related as $item)
-              @php
-                $relatedImage = $item->images->first();
-                $relatedDetail = collect([$item->color, ...($item->finishes ?? [])])->filter()->take(3)->implode(' · ');
-              @endphp
+              @php $relatedImage = $item->images->first(); @endphp
               <div class="swiper-slide">
                 <a class="catalogue-card" href="{{ url('/'.$item->slug) }}" data-track="product_view" data-product="{{ $item->slug }}">
                   @if($relatedImage)
@@ -182,8 +177,8 @@
                       <h2>{{ $item->name }}</h2>
                       <span class="text-link">View stone →</span>
                     </div>
-                    @if($relatedDetail !== '')
-                      <p class="catalogue-card-detail">{{ $relatedDetail }}</p>
+                    @if($item->cardDetail() !== '')
+                      <p class="catalogue-card-detail">{{ $item->cardDetail() }}</p>
                     @endif
                   </div>
                 </a>

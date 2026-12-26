@@ -368,8 +368,15 @@
     target.append(table);
   }
 
+  function finishList() {
+    return (form.querySelector('#finishes_text')?.value || '').split(',').map(function (finish) {
+      return finish.trim();
+    }).filter(Boolean);
+  }
+
   function paragraphs(text) {
-    return String(text || '').split(/\n{2,}/).map(function (part) {
+    var finishes = finishList().join(', ').replace(/, ([^,]*)$/, ' and $1');
+    return String(text || '').replaceAll('{finishes}', finishes).split(/\n{2,}/).map(function (part) {
       return part.trim();
     }).filter(Boolean);
   }
