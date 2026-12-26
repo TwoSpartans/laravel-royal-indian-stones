@@ -20,11 +20,11 @@
   var panels = Array.prototype.slice.call(root.querySelectorAll('[data-journal-panel]'));
   var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-section-tab]'));
   var fields = Array.prototype.slice.call(root.querySelectorAll('.journal-main input, .journal-main textarea, .journal-main select'));
+  var discardButton = root.querySelector('[data-discard]');
   var submitting = false;
-  var leaving = false;
   var modes = {
-    loaded: { icon: 'bi-circle-fill', label: 'Existing content loaded', className: 'is-loaded' },
-    saved: { icon: 'bi-check-circle', label: 'Journal page saved', className: 'is-saved' },
+    loaded: { icon: 'bi-check-circle', label: 'All changes saved', className: 'is-saved' },
+    saved: { icon: 'bi-check-circle', label: 'All changes saved', className: 'is-saved' },
     dirty: { icon: 'bi-exclamation-circle', label: 'Unsaved changes', className: 'is-dirty' },
     error: { icon: 'bi-exclamation-circle', label: 'Check the highlighted fields', className: 'is-error' },
     saving: { icon: 'bi-arrow-repeat', label: 'Saving…', className: 'is-saving' }
@@ -89,7 +89,7 @@
     if (!state || !choice) {
       return;
     }
-    state.classList.remove('is-loaded', 'is-saved', 'is-dirty', 'is-error', 'is-saving');
+    state.classList.remove('is-saved', 'is-dirty', 'is-error', 'is-saving');
     state.classList.add(choice.className);
     if (label) {
       label.textContent = choice.label;
@@ -105,12 +105,12 @@
       return;
     }
     if (root.dataset.saveMode === 'error' && !dirty) {
-      node.textContent = 'Showing the draft from the rejected save. The public page is unchanged.';
+      node.textContent = 'Showing what you typed. It has not been saved.';
       return;
     }
     node.textContent = dirty
-      ? 'Showing this draft. The public page changes only after a confirmed save.'
-      : 'Showing the saved journal.';
+      ? 'Showing your changes. Visitors see them after you save.'
+      : 'Showing the saved page.';
   }
 
   function updateDirty() {
@@ -136,6 +136,9 @@
     } else {
       setMode(root.dataset.saveMode === 'error' || root.dataset.saveMode === 'saved' ? root.dataset.saveMode : 'loaded');
     }
+    if (discardButton) {
+      discardButton.disabled = submitting || !dirty;
+    }
     setPreviewMode(dirty);
     return dirty;
   }
@@ -155,39 +158,6 @@
         selectedTab = tab;
       }
     });
-    var crumb = root.querySelector('[data-crumb]');
-    if (crumb && selectedTab && selectedTab.dataset.label) {
-      crumb.textContent = selectedTab.dataset.label;
-    }
-    var pageTitle = root.querySelector('[data-journal-title]');
-    var pageLead = root.querySelector('[data-journal-lead]');
-    var previewTitle = root.querySelector('[data-preview-title]');
-    var previewBlurb = root.querySelector('[data-preview-blurb]');
-    var focusCopy = {
-      cover: {
-        title: 'Journal page / Cover',
-        lead: 'The introduction and the featured story are what the public journal shows. Both save together.'
-      },
-      featured: {
-        title: 'Journal page / Featured story',
-        lead: 'The introduction and the featured story are what the public journal shows. Both save together.'
-      }
-    };
-    var focused = focusCopy[key] || focusCopy.cover;
-    root.classList.toggle('is-cover-focus', key === 'cover');
-    root.classList.toggle('is-featured-focus', key === 'featured');
-    if (pageTitle) {
-      pageTitle.textContent = focused.title;
-    }
-    if (pageLead) {
-      pageLead.textContent = focused.lead;
-    }
-    if (previewTitle) {
-      previewTitle.textContent = 'Public journal preview';
-    }
-    if (previewBlurb) {
-      previewBlurb.textContent = 'Approximate preview of the /blog landing, not the live page.';
-    }
     if (typeof renderEditPreview === 'function') {
       renderEditPreview();
     }
@@ -249,7 +219,7 @@
     }
     var note = document.createElement('p');
     note.className = 'journal-preview-nophoto';
-    note.textContent = feature ? 'No photograph on this story.' : 'No photograph';
+    note.textContent = feature ? 'No photograph on this story.' : 'No photo';
     parent.appendChild(note);
   }
 
@@ -494,6 +464,7 @@
     submitting = true;
     form.setAttribute('aria-busy', 'true');
     setMode('saving');
+    discardButton.disabled = true;
     var buttons = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"]'));
     document.querySelectorAll('button[type="submit"][form="' + form.id + '"]').forEach(function (button) {
       if (buttons.indexOf(button) === -1) {
@@ -505,38 +476,8 @@
     });
   });
 
-  document.addEventListener('click', function (event) {
-    if (submitting || !isDirty()) {
-      return;
-    }
-    var link = event.target.closest('a[href]');
-    if (!link || link.target === '_blank' || link.hasAttribute('download')) {
-      return;
-    }
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    var url;
-    try {
-      url = new URL(link.href, window.location.href);
-    } catch (error) {
-      return;
-    }
-    if (url.origin !== window.location.origin) {
-      return;
-    }
-    if (url.pathname === window.location.pathname && url.search === window.location.search) {
-      return;
-    }
-    if (!window.confirm('Leave the journal editor? Unsaved changes will be lost.')) {
-      event.preventDefault();
-      return;
-    }
-    leaving = true;
-  });
-
   window.addEventListener('beforeunload', function (event) {
-    if (submitting || leaving || !isDirty()) {
+    if (submitting || !isDirty()) {
       return;
     }
     event.preventDefault();
@@ -599,7 +540,7 @@
       return;
     }
     if (file.size > coverMaxBytes) {
-      showCoverFileError('The cover field must not be greater than 5120 kilobytes.');
+      showCoverFileError('Use a photo smaller than 5 MB.');
       return;
     }
     if (coverPreviewUrl) {
@@ -670,9 +611,8 @@
     });
   }
 
-  var discardCover = root.querySelector('[data-discard-cover]');
-  if (discardCover) {
-    discardCover.addEventListener('click', function () {
+  if (discardButton) {
+    discardButton.addEventListener('discard', function () {
       var panel = root.querySelector('[data-journal-panel="cover"]');
       if (!panel) {
         return;
@@ -796,15 +736,15 @@
     if (!select.value) {
       var blank = document.createElement('div');
       var auto = document.createElement('p');
-      auto.className = 'journal-slot-auto';
+      auto.className = 'journal-slot-title';
       auto.textContent = featuredSlot ? 'Latest published story' : 'Auto — latest eligible published article';
       var note = document.createElement('p');
-      note.className = 'journal-hint';
+      note.className = 'ap-help';
       if (featuredSlot) {
         var fallback = card(preview.fallbackId);
         note.textContent = fallback
-          ? 'Nothing is saved in this field. The public page will feature “' + text(fallback.title) + '”.'
-          : 'Nothing is saved in this field. No published story is available.';
+          ? 'No story is chosen, so the public page features “' + text(fallback.title) + '”.'
+          : 'No published story is available yet.';
       } else {
         note.textContent = closerSlot
           ? 'Fallback only. This blank slot is not saved. Stories already in The Edit are skipped.'
@@ -814,7 +754,7 @@
       blank.appendChild(note);
       var choose = document.createElement('button');
       choose.type = 'button';
-      choose.className = 'home-btn home-btn-ghost';
+      choose.className = 'ap-btn';
       choose.dataset.slotChoose = '1';
       choose.textContent = featuredSlot ? 'Choose a story' : 'Choose';
       face.appendChild(blank);
@@ -829,7 +769,7 @@
       copy.appendChild(image);
     }
     var state = document.createElement('p');
-    state.className = 'journal-slot-state';
+    state.className = 'ap-help';
     state.textContent = blockedByEdit
       ? 'Already used in The Edit'
       : (item ? (featuredSlot ? 'Featured on the public journal' : 'Chosen') : 'Hidden');
@@ -837,29 +777,29 @@
     title.className = 'journal-slot-title';
     title.textContent = item ? text(item.title) : (option ? option.text : 'Article ' + id);
     var meta = document.createElement('p');
-    meta.className = 'journal-hint';
+    meta.className = 'ap-help';
     if (blockedByEdit) {
       meta.textContent = 'Article ' + id + '. This choice stays in the form. The closer-look resolver skips it so the story is not repeated.';
     } else if (item && featuredSlot) {
-      meta.textContent = 'Article ' + item.id + '. This is the featured story on the public journal.';
+      meta.textContent = 'You chose this story.';
     } else if (item) {
       meta.textContent = 'Article ' + item.id + '. Saved as this article ID.';
     } else {
-      meta.textContent = 'Article ' + id + '. Hidden articles are skipped on the public page.';
+      meta.textContent = 'The public page skips hidden articles.';
     }
     copy.appendChild(state);
     copy.appendChild(title);
     copy.appendChild(meta);
     var actions = document.createElement('div');
-    actions.className = 'journal-slot-actions';
+    actions.className = 'ap-actions';
     var change = document.createElement('button');
     change.type = 'button';
-    change.className = 'home-btn home-btn-ghost';
+    change.className = 'ap-btn';
     change.dataset.slotChoose = '1';
     change.textContent = 'Change';
     var clear = document.createElement('button');
     clear.type = 'button';
-    clear.className = 'home-btn home-btn-ghost';
+    clear.className = 'ap-btn';
     clear.dataset.slotClear = '1';
     clear.textContent = featuredSlot ? 'Use latest story' : 'Clear / use latest';
     actions.appendChild(change);
@@ -919,7 +859,7 @@
       });
     }
     var label = document.createElement('p');
-    label.className = 'journal-hint';
+    label.className = 'ap-help';
     if (fallback) {
       label.textContent = resolved.length
         ? 'Fallback, not a saved choice. These are the next published stories after The Edit.'
@@ -962,7 +902,7 @@
     if (chosen.length === 0) {
       var fallback = card(preview.fallbackId);
       var label = document.createElement('p');
-      label.className = 'journal-hint';
+      label.className = 'ap-help';
       label.textContent = fallback
         ? 'Fallback, not a saved choice. These slots are blank or not public, so the journal features the latest published story.'
         : 'No published story is available.';
@@ -980,7 +920,7 @@
       var article = document.createElement('article');
       article.className = 'journal-preview-story';
       var label = document.createElement('p');
-      label.className = 'journal-slot-state';
+      label.className = 'ap-help';
       label.textContent = index === 0
         ? 'Public featured story'
         : 'Saved choice. The public landing features the first published story in this group.';
@@ -1021,10 +961,10 @@
 
   function pickerContext(select) {
     if (!select) {
-      return 'Published stories only. The field stores the article ID.';
+      return 'Hidden articles are not listed.';
     }
     if (select.closest('[data-featured-slot]')) {
-      return 'Featured story · Published stories only. The public journal shows this article first.';
+      return 'It becomes the large story at the top of the public journal.';
     }
     if (select.name === 'maker_post_id') {
       return 'Maker feature · Published stories only. Choosing an article does not clear the page path.';
@@ -1046,8 +986,7 @@
         visible = true;
       }
       button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-      button.classList.toggle('is-selected', selected);
-    });
+          });
     var use = picker ? picker.querySelector('[data-picker-use]') : null;
     if (use) {
       use.disabled = !visible;
@@ -1077,7 +1016,7 @@
       var taken = reason !== '';
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = 'journal-picker-item';
+      button.className = 'ap-gallery-item journal-picker-item';
       button.dataset.pickerCard = String(item.id);
       button.disabled = taken;
       button.setAttribute('aria-disabled', taken ? 'true' : 'false');
@@ -1092,14 +1031,14 @@
       } else {
         var missing = document.createElement('span');
         missing.className = 'journal-picker-missing';
-        missing.textContent = 'No photograph';
+        missing.textContent = 'No photo';
         button.appendChild(missing);
       }
       var copy = document.createElement('span');
       var title = document.createElement('strong');
       title.textContent = text(item.title);
       var meta = document.createElement('small');
-      meta.textContent = taken ? reason : (item.image ? 'Published' : 'Published · No photograph');
+      meta.textContent = taken ? reason : (item.image ? 'Published' : 'Published, no photo');
       copy.appendChild(title);
       copy.appendChild(meta);
       button.appendChild(copy);
@@ -1124,7 +1063,7 @@
     if (matches.length > pickerVisible) {
       var more = document.createElement('button');
       more.type = 'button';
-      more.className = 'home-btn home-btn-ghost journal-picker-more';
+      more.className = 'ap-btn journal-picker-more';
       more.textContent = 'Show more published stories';
       more.addEventListener('click', function () {
         pickerVisible += 9;
@@ -1192,7 +1131,7 @@
     if (pickerSearch) {
       pickerSearch.value = '';
     }
-    picker.hidden = false;
+    picker.showModal();
     renderPickerList();
     if (pickerSearch) {
       pickerSearch.focus();
@@ -1205,7 +1144,7 @@
     }
     var select = pickerSelect;
     var opener = pickerReturn;
-    picker.hidden = true;
+    picker.close();
     pickerSelect = null;
     pickerReturn = null;
     var next = null;
@@ -1292,18 +1231,17 @@
         renderPickerList();
       });
     }
+    picker.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      closePicker();
+    });
     picker.addEventListener('click', function (event) {
       if (event.target === picker) {
         closePicker();
       }
     });
     document.addEventListener('keydown', function (event) {
-      if (!picker || picker.hidden) {
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closePicker();
+      if (!picker || !picker.open) {
         return;
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -1362,9 +1300,15 @@
     });
   }
 
-  var discardEdit = root.querySelector('[data-discard-edit]');
-  if (discardEdit) {
-    discardEdit.addEventListener('click', function () {
+  if (discardButton) {
+    discardButton.addEventListener('click', function () {
+      window.adminConfirm('Discard your changes to the journal page?', 'What you typed in both tabs since the last save will be lost.', 'Discard changes').then(function (agreed) {
+        if (agreed) {
+          discardButton.dispatchEvent(new Event('discard'));
+        }
+      });
+    });
+    discardButton.addEventListener('discard', function () {
       var panel = root.querySelector('[data-journal-panel="featured"]');
       if (!panel) {
         return;
@@ -1432,16 +1376,16 @@
     var copy = document.createElement('div');
     if (!select.value) {
       var none = document.createElement('p');
-      none.className = 'journal-slot-auto';
+      none.className = 'journal-slot-title';
       none.textContent = 'None';
       var note = document.createElement('p');
-      note.className = 'journal-hint';
+      note.className = 'ap-help';
       note.textContent = 'No article is saved in this field.';
       copy.appendChild(none);
       copy.appendChild(note);
       var choose = document.createElement('button');
       choose.type = 'button';
-      choose.className = 'home-btn home-btn-ghost';
+      choose.className = 'ap-btn';
       choose.dataset.makerChoose = '1';
       choose.textContent = 'Choose';
       face.appendChild(copy);
@@ -1455,13 +1399,13 @@
       copy.appendChild(image);
     }
     var state = document.createElement('p');
-    state.className = 'journal-slot-state';
+    state.className = 'ap-help';
     state.textContent = item ? 'Chosen' : 'Not on the public page';
     var title = document.createElement('p');
     title.className = 'journal-slot-title';
     title.textContent = item ? text(item.title) : (option ? option.text : 'Article ' + id);
     var meta = document.createElement('p');
-    meta.className = 'journal-hint';
+    meta.className = 'ap-help';
     meta.textContent = item
       ? 'Article ' + item.id + '. This article takes precedence over the page path.'
       : 'Article ' + id + '. A hidden article does not build a feature.';
@@ -1469,15 +1413,15 @@
     copy.appendChild(title);
     copy.appendChild(meta);
     var actions = document.createElement('div');
-    actions.className = 'journal-slot-actions';
+    actions.className = 'ap-actions';
     var change = document.createElement('button');
     change.type = 'button';
-    change.className = 'home-btn home-btn-ghost';
+    change.className = 'ap-btn';
     change.dataset.makerChoose = '1';
     change.textContent = 'Change';
     var clear = document.createElement('button');
     clear.type = 'button';
-    clear.className = 'home-btn home-btn-ghost';
+    clear.className = 'ap-btn';
     clear.dataset.makerClear = '1';
     clear.textContent = 'Clear article';
     actions.appendChild(change);
@@ -1516,23 +1460,23 @@
       return node;
     }
     if (id > 0 && !item) {
-      box.appendChild(line('journal-slot-auto', 'This feature stays off.'));
-      box.appendChild(line('journal-hint', 'The chosen article is not public, so the maker rule does not build a feature.'));
+      box.appendChild(line('journal-slot-title', 'This feature stays off.'));
+      box.appendChild(line('ap-help', 'The chosen article is not public, so the maker rule does not build a feature.'));
       return;
     }
     if (id > 0 && item) {
       var articleHeading = makerValue('maker_heading') || text(item.title);
       var articleBody = makerValue('maker_body') || text(item.summary);
-      box.appendChild(line('journal-hint', 'Article rule. Empty heading and supporting text use the article title and summary.'));
+      box.appendChild(line('ap-help', 'Article rule. Empty heading and supporting text use the article title and summary.'));
       box.appendChild(line('journal-preview-eyebrow', makerValue('maker_eyebrow') || eyebrowDefault));
       var articleTitle = document.createElement('h3');
       articleTitle.className = 'journal-edit-heading';
       articleTitle.textContent = articleHeading;
       box.appendChild(articleTitle);
       if (articleBody) {
-        box.appendChild(line('journal-hint', articleBody));
+        box.appendChild(line('ap-help', articleBody));
       }
-      box.appendChild(line('journal-slot-state', makerValue('maker_label') || labelDefault));
+      box.appendChild(line('ap-help', makerValue('maker_label') || labelDefault));
       var articleImage = makerPreviewImage() || item.image;
       if (articleImage && safeUrl(articleImage)) {
         var articlePhoto = document.createElement('img');
@@ -1540,32 +1484,32 @@
         articlePhoto.alt = makerValue('maker_image_alt') || articleHeading;
         box.appendChild(articlePhoto);
       }
-      box.appendChild(line('journal-hint', 'The public journal does not currently print this block.'));
+      box.appendChild(line('ap-help', 'The public journal does not currently print this block.'));
       return;
     }
     var path = makerValue('maker_path');
     var pageHeading = makerValue('maker_heading');
     if (path === '' || pageHeading === '') {
-      box.appendChild(line('journal-slot-auto', 'This feature is not ready.'));
+      box.appendChild(line('journal-slot-title', 'This feature is not ready.'));
       var detail = 'No article is selected.';
       if (path !== '') {
         detail += ' Saved page path: ' + path + '.';
       }
       detail += ' A page feature also needs a heading. Empty copy and a missing photograph are left blank.';
-      box.appendChild(line('journal-hint', detail));
+      box.appendChild(line('ap-help', detail));
       return;
     }
-    box.appendChild(line('journal-hint', 'Page rule. This is used only when the path is a page that already exists.'));
+    box.appendChild(line('ap-help', 'Page rule. This is used only when the path is a page that already exists.'));
     box.appendChild(line('journal-preview-eyebrow', makerValue('maker_eyebrow') || eyebrowDefault));
     var pageTitle = document.createElement('h3');
     pageTitle.className = 'journal-edit-heading';
     pageTitle.textContent = pageHeading;
     box.appendChild(pageTitle);
     if (makerValue('maker_body') !== '') {
-      box.appendChild(line('journal-hint', makerValue('maker_body')));
+      box.appendChild(line('ap-help', makerValue('maker_body')));
     }
-    box.appendChild(line('journal-slot-state', makerValue('maker_label') || labelDefault));
-    box.appendChild(line('journal-hint', 'Linked page: ' + path));
+    box.appendChild(line('ap-help', makerValue('maker_label') || labelDefault));
+    box.appendChild(line('ap-help', 'Linked page: ' + path));
     var pageImage = makerPreviewImage();
     if (pageImage && safeUrl(pageImage)) {
       var pagePhoto = document.createElement('img');
@@ -1573,7 +1517,7 @@
       pagePhoto.alt = makerValue('maker_image_alt') || pageHeading;
       box.appendChild(pagePhoto);
     }
-    box.appendChild(line('journal-hint', 'The public journal does not currently print this block.'));
+    box.appendChild(line('ap-help', 'The public journal does not currently print this block.'));
   }
 
   var makerPreviewUrl = '';
@@ -1747,20 +1691,11 @@
   var previewDialog = root.querySelector('[data-preview-dialog]');
   var previewReturn = null;
 
-  function previewFocusable() {
-    if (!previewDialog) {
-      return [];
-    }
-    return Array.prototype.filter.call(previewDialog.querySelectorAll('button, a'), function (node) {
-      return !node.disabled && !node.hidden;
-    });
-  }
-
   function closePreview() {
-    if (!previewDialog || previewDialog.hidden) {
+    if (!previewDialog || !previewDialog.open) {
       return;
     }
-    previewDialog.hidden = true;
+    previewDialog.close();
     if (previewReturn && previewReturn.focus) {
       previewReturn.focus();
     }
@@ -1774,14 +1709,10 @@
     previewReturn = opener || null;
     syncCopy();
     renderStories();
-    previewDialog.hidden = false;
-    var closeButton = previewDialog.querySelector('[data-preview-close]');
-    if (closeButton) {
-      closeButton.focus();
-    }
+    previewDialog.showModal();
   }
 
-  root.querySelectorAll('[data-preview-open]').forEach(function (button) {
+  document.querySelectorAll('[data-preview-open]').forEach(function (button) {
     button.addEventListener('click', function () {
       openPreview(button);
     });
@@ -1796,34 +1727,9 @@
         closePreview();
       }
     });
-    document.addEventListener('keydown', function (event) {
-      if (!previewDialog || previewDialog.hidden) {
-        return;
-      }
-      if (picker && !picker.hidden) {
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closePreview();
-        return;
-      }
-      if (event.key !== 'Tab') {
-        return;
-      }
-      var items = previewFocusable();
-      if (items.length === 0) {
-        return;
-      }
-      var first = items[0];
-      var last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+    previewDialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      closePreview();
     });
   }
 

@@ -1,159 +1,101 @@
-@extends('admin.layout')
+@php $filtered = $list->search !== '' || $categoryId > 0 || $status !== ''; @endphp
+<x-admin.layout title="Articles" description="Everything written for your blog. Open an article to edit it in Blog Studio.">
+  <x-slot:actions>
+    <a class="ap-btn ap-btn-primary" href="{{ route('admin.posts.studio.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> New article</a>
+  </x-slot:actions>
 
-@section('documentTitle', 'Blog')
+  <div class="ap-card">
+    <x-admin.filter-tabs label="Article status" route="admin.posts.index" parameter="status" :list="$list" :current="$status" :tabs="['' => 'All', 'published' => 'Published', 'draft' => 'Drafts', 'scheduled' => 'Scheduled', 'schedule_failed' => 'Schedule failed']" :counts="$statusCounts" />
 
-@push('head')
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-@endpush
+    <form class="ap-filters" method="get" action="{{ route('admin.posts.index') }}" role="search" aria-label="Articles">
+      @if($status !== '')<input type="hidden" name="status" value="{{ $status }}">@endif
+      <x-admin.field class="is-wide" label="Title or page address" name="q" id="article-search">
+        <input class="ap-input" id="article-search" type="search" name="q" value="{{ $list->search }}" maxlength="100">
+      </x-admin.field>
+      <x-admin.field label="Category" name="category" id="article-category">
+        <select class="ap-select" id="article-category" name="category">
+          <option value="">All categories</option>
+          @foreach($categories as $id => $name)
+            <option value="{{ $id }}" @selected($categoryId === $id)>{{ $name }}</option>
+          @endforeach
+        </select>
+      </x-admin.field>
+      <x-admin.list-options :list="$list" :sorts="['-date' => 'Newest first', 'date' => 'Oldest first', 'title' => 'Title, A to Z', '-title' => 'Title, Z to A', '-comments' => 'Most comments first', 'comments' => 'Fewest comments first']" />
+      @if($filtered)<a class="ap-btn ap-btn-quiet" href="{{ route('admin.posts.index') }}">Reset filters</a>@endif
+    </form>
 
-@section('content')
-<div class="home-studio blog-catalogue">
-  <nav class="home-path" aria-label="Breadcrumb">
-    <a href="{{ route('admin.dashboard') }}">Admin</a>
-    <span aria-hidden="true">/</span>
-    <span>Content</span>
-    <span aria-hidden="true">/</span>
-    <span aria-current="page">Blog</span>
-  </nav>
+    <x-admin.list-summary :total="$posts->total()" one="article" many="articles" :selectable="false" />
 
-  <div class="home-studio-top">
-    <div>
-      <p class="home-kicker">Royal Indian Stones / Content manager</p>
-      <h1>Blog</h1>
-      <p class="home-lead">Articles on the public journal. Every article opens in Blog Studio.</p>
-    </div>
-    <div class="home-studio-actions">
-      <a class="home-btn home-btn-primary" href="{{ route('admin.posts.studio.create') }}">
-        <i class="bi bi-plus-lg" aria-hidden="true"></i>
-        New article
-      </a>
-    </div>
-  </div>
-
-  <form class="product-catalogue-filter" method="get" action="{{ route('admin.posts.index') }}">
-    <div>
-      <label for="article-search">Title</label>
-      <input class="form-control" id="article-search" name="q" value="{{ $search }}" placeholder="Search blogs...">
-    </div>
-    <div>
-      <label for="article-category">Category</label>
-      <select class="form-select" id="article-category" name="category">
-        <option value="">All categories</option>
-        @foreach($categories as $category)
-          <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>
-        @endforeach
-      </select>
-    </div>
-    <div>
-      <label for="article-status">Status</label>
-      <select class="form-select" id="article-status" name="status">
-        <option value="">All</option>
-        @foreach(['draft' => 'Draft', 'scheduled' => 'Scheduled', 'schedule_failed' => 'Schedule failed', 'published' => 'Published'] as $value => $label)
-          <option value="{{ $value }}" @selected(($status ?? '') === $value)>{{ $label }}</option>
-        @endforeach
-      </select>
-    </div>
-    <button class="home-btn home-btn-primary" type="submit">Apply</button>
-  </form>
-
-  <p class="blog-catalogue-count">
-    @if($posts->count() === 1)
-      1 article
+    @if($posts->isEmpty())
+      @if($filtered)
+        <x-admin.empty icon="search" title="No article matched." text="Try a shorter word, or reset the filters." />
+      @else
+        <x-admin.empty icon="journal-text" title="No articles yet" text="Write your first article in Blog Studio. It stays a draft until you publish it.">
+          <a class="ap-btn ap-btn-primary" href="{{ route('admin.posts.studio.create') }}">New article</a>
+        </x-admin.empty>
+      @endif
     @else
-      {{ $posts->count() }} articles
+      <div class="ap-table-wrap">
+        <table class="ap-table">
+          <caption class="ap-sr">Articles</caption>
+          <thead>
+            <tr>
+              <x-admin.sort key="title" :sort="$list->sort">Article</x-admin.sort>
+              <th scope="col">Category</th>
+              <th scope="col">Status</th>
+              <x-admin.sort key="date" :sort="$list->sort" newest-first>Date</x-admin.sort>
+              <x-admin.sort key="comments" :sort="$list->sort" newest-first class="is-number ap-hide-tablet">Comments</x-admin.sort>
+              <th scope="col"><span class="ap-sr">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($posts as $post)
+              @php
+                $cover = is_string($post->image) && $post->image !== '' && is_file(public_path($post->image)) ? $post->image : null;
+                [$tone, $label] = match (true) {
+                    $post->status === 'scheduled' => ['info', 'Scheduled'],
+                    $post->status === 'schedule_failed' => ['bad', 'Schedule failed'],
+                    $post->status === 'draft' => ['warn', 'Draft'],
+                    $post->is_published => ['good', 'Shown'],
+                    default => [null, 'Hidden'],
+                };
+              @endphp
+              <tr>
+                <td>
+                  <div class="ap-item">
+                    <span class="ap-item-photo">
+                      @if($cover)
+                        <x-picture :src="$cover" alt="" sizes="52px" loading="lazy" />
+                      @else
+                        <i class="bi bi-image" aria-hidden="true"></i>
+                      @endif
+                    </span>
+                    <a class="ap-item-name" href="{{ route('admin.posts.studio', $post) }}">{{ $post->title }}</a>
+                  </div>
+                </td>
+                <td data-label="Category">{{ $post->postCategory?->name ?: 'None' }}</td>
+                <td data-label="Status">
+                  <x-admin.badge :tone="$tone">{{ $label }}</x-admin.badge>
+                  @if($post->status === 'schedule_failed' && $post->schedule_failure_reason)<span class="ap-item-note">{{ $post->schedule_failure_reason }}</span>@endif
+                  @if($post->status === 'scheduled' && $post->scheduled_for)<span class="ap-item-note"><x-admin.time :at="$post->scheduled_for" clock /></span>@endif
+                </td>
+                <td data-label="Date" class="is-date">{{ $post->published_on?->format('j M Y') ?: 'No date' }}</td>
+                <td data-label="Comments" class="is-number ap-hide-tablet">{{ $post->comments_count }}</td>
+                <td>
+                  <div class="ap-row-actions">
+                    <a class="ap-icon-btn" href="{{ route('admin.posts.studio', $post) }}" aria-label="Edit {{ $post->title }}" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    @if($post->isLive())
+                      <a class="ap-icon-btn" href="{{ url('/'.$post->slug) }}" target="_blank" rel="noopener" aria-label="View {{ $post->title }} on the website, opens a new tab" title="View on website"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                    @endif
+                    <x-admin.delete :action="route('admin.posts.destroy', [$post, ...$list->parameters])" :label="'Delete '.$post->title" :title="'Delete “'.$post->title.'”?'" text="The article, its comments and the photos only it uses are removed. This cannot be undone." confirm="Delete article" />
+                  </div>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+      {{ $posts->links('admin.partials.pagination') }}
     @endif
-  </p>
-
-  <div class="home-stone-table-wrap">
-    <table class="home-stone-table blog-catalogue-table">
-      <thead>
-        <tr>
-          <th>Article</th>
-          <th>Category</th>
-          <th>Date</th>
-          <th>Shown</th>
-          <th>Comments</th>
-          <th><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @forelse($posts as $post)
-          @php
-            $cover = is_string($post->image) && $post->image !== '' && is_file(public_path($post->image)) ? $post->image : null;
-            $shown = $post->is_published;
-            $scheduled = $post->status === 'scheduled';
-            $scheduleFailed = $post->status === 'schedule_failed';
-          @endphp
-          <tr data-blog-row data-href="{{ route('admin.posts.studio', $post) }}" tabindex="0">
-            <td>
-              <a class="product-catalogue-stone" href="{{ route('admin.posts.studio', $post) }}">
-                @if($cover)
-                  <img src="{{ asset($cover) }}" alt="">
-                @else
-                  <span class="product-catalogue-missing">No photo</span>
-                @endif
-                <span>{{ $post->title }}</span>
-              </a>
-            </td>
-            <td>{{ $post->postCategory?->name ?: 'None' }}</td>
-            <td>{{ $post->published_on?->format('j M Y') ?: 'No date' }}</td>
-            <td>
-              @if($scheduled)
-                <span class="product-visibility">Scheduled</span>
-              @elseif($scheduleFailed)
-                <span class="product-visibility is-hidden">Schedule failed</span>
-                @if($post->schedule_failure_reason)
-                  <small>{{ $post->schedule_failure_reason }}</small>
-                @endif
-              @else
-                <span class="product-visibility {{ $shown ? 'is-shown' : 'is-hidden' }}">{{ $shown ? 'Shown' : 'Hidden' }}</span>
-              @endif
-            </td>
-            <td>{{ $post->comments_count }}</td>
-            <td>
-              <div class="blog-row-actions">
-                <a href="{{ route('admin.posts.studio', $post) }}">Edit</a>
-                @if($shown)
-                  <a href="{{ url('/'.$post->slug) }}" target="_blank" rel="noopener noreferrer">View</a>
-                @endif
-                <form method="post" action="{{ route('admin.posts.destroy', $post) }}" onsubmit="return confirm('Delete this article?')">
-                  @csrf
-                  @method('DELETE')
-                  <button class="is-danger" type="submit">Delete</button>
-                </form>
-              </div>
-            </td>
-          </tr>
-        @empty
-          <tr>
-            <td colspan="6" class="product-catalogue-empty">No article matched.</td>
-          </tr>
-        @endforelse
-      </tbody>
-    </table>
   </div>
-</div>
-@endsection
-
-@push('scripts')
-<script>
-(function () {
-  document.querySelectorAll('[data-blog-row]').forEach(function (row) {
-    row.addEventListener('click', function (event) {
-      if (event.target.closest('a, button')) {
-        return;
-      }
-      window.location.assign(row.dataset.href);
-    });
-    row.addEventListener('keydown', function (event) {
-      if (event.key !== 'Enter' || event.target.closest('a, button')) {
-        return;
-      }
-      window.location.assign(row.dataset.href);
-    });
-  });
-})();
-</script>
-@endpush
+</x-admin.layout>

@@ -8,8 +8,11 @@ use App\Models\Category;
 use App\Models\CategorySampleProfile;
 use App\Models\Product;
 use App\Models\ProductSampleConfig;
+use App\Services\SampleConfiguration;
+use App\Support\AdminList;
 use App\Support\SampleDefaults;
 use App\Support\ServedUpload;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -18,20 +21,26 @@ use Illuminate\View\View;
 
 class SampleProductConfigController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, SampleConfiguration $samples): View|RedirectResponse
     {
         SampleDefaults::ensure();
-        $search = trim($request->string('q')->toString());
+        $list = AdminList::from($request, ['name', '-name'], ['category']);
+        $categoryId = $request->integer('category');
 
-        return view('admin.samples.products', [
-            'products' => Product::query()
-                ->with(['category', 'sampleConfig'])
-                ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
-                ->orderBy('name')
-                ->paginate(20)
-                ->withQueryString(),
+        $products = $list->paginate(Product::query()
+            ->with([...SampleConfiguration::RELATIONS, 'images'])
+            ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['name'], $list->search))
+            ->when($categoryId > 0, fn (Builder $query) => $query->where('category_id', $categoryId))
+            ->orderBy('name', $list->direction())
+            ->orderBy('id'));
+
+        return $list->lastPageRedirect($products) ?? view('admin.samples.products', [
+            'products' => $products,
+            'list' => $list,
+            'offered' => $products->getCollection()->mapWithKeys(fn (Product $product): array => [$product->id => $samples->isOffered($product)])->all(),
             'categories' => Category::query()->with('sampleProfile')->orderBy('position')->get(),
-            'search' => $search,
+            'categoryId' => $categoryId,
+            'defaultSize' => $samples->settings()->standard_sample_dimensions,
         ]);
     }
 

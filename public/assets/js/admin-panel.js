@@ -73,7 +73,12 @@
   /* Unsaved changes. */
   const unsaved = new Set();
   document.querySelectorAll('form[data-unsaved]').forEach((form) => {
-    const mark = () => unsaved.add(form);
+    const mark = () => {
+      unsaved.add(form);
+      form.classList.add('is-changed');
+      const note = form.querySelector('[data-save-note]');
+      if (note) note.textContent = 'Unsaved changes';
+    };
     form.addEventListener('input', mark);
     form.addEventListener('change', mark);
   });
@@ -90,8 +95,22 @@
     const count = [...form.elements].filter((field) => field.matches('[data-bulk-item]:checked')).length;
     const fill = (text) => (text || '').replaceAll(':count', String(count));
     const source = button?.dataset.confirm ? button.dataset : form.dataset;
-    return { title: fill(source.confirm), text: fill(source.confirmText), action: source.confirmAction || 'Delete' };
+    return { title: fill(source.confirm), text: fill(source.confirmText), action: source.confirmAction || 'Delete', safe: 'confirmSafe' in source };
   };
+
+  /* Resolves to true when the person agrees. The page editors use it too. */
+  const ask = (title, text, action, safe = false) => new Promise((resolve) => {
+    dialog.querySelector('[data-confirm-title]').textContent = title;
+    dialog.querySelector('[data-confirm-text]').textContent = text || '';
+    const accept = dialog.querySelector('[data-confirm-accept]');
+    accept.textContent = action;
+    accept.classList.toggle('ap-btn-danger', !safe);
+    accept.classList.toggle('ap-btn-primary', safe);
+    dialog.returnValue = '';
+    dialog.onclose = () => resolve(dialog.returnValue === 'yes');
+    dialog.showModal();
+  });
+  window.adminConfirm = ask;
 
   document.addEventListener('submit', (event) => {
     const form = event.target;
@@ -99,19 +118,13 @@
     const words = wording(event.submitter, form);
     if (words.title && approved !== form && dialog) {
       event.preventDefault();
-      dialog.querySelector('[data-confirm-title]').textContent = words.title;
-      dialog.querySelector('[data-confirm-text]').textContent = words.text;
-      const accept = dialog.querySelector('[data-confirm-accept]');
-      accept.textContent = words.action;
       const submitter = event.submitter;
-      dialog.returnValue = '';
-      dialog.onclose = () => {
-        if (dialog.returnValue !== 'yes') { submitter?.focus(); return; }
+      ask(words.title, words.text, words.action, words.safe).then((agreed) => {
+        if (!agreed) { submitter?.focus(); return; }
         approved = form;
         form.requestSubmit(submitter || undefined);
         approved = null;
-      };
-      dialog.showModal();
+      });
       return;
     }
     if (form.method !== 'dialog') {
@@ -155,6 +168,39 @@
       items[0]?.focus();
     });
     update();
+  });
+
+  /* Show a chosen photo before it is saved. */
+  document.querySelectorAll('[data-photo]').forEach((photo) => {
+    const image = photo.querySelector('[data-photo-image]');
+    const empty = photo.querySelector('[data-photo-empty]');
+    const note = photo.querySelector('[data-photo-note]');
+    const saved = image.getAttribute('src');
+    let chosen = null;
+    photo.querySelector('[data-photo-input]').addEventListener('change', (event) => {
+      if (chosen) URL.revokeObjectURL(chosen);
+      const file = event.target.files[0];
+      chosen = file ? URL.createObjectURL(file) : null;
+      image.src = chosen || saved;
+      image.hidden = !(chosen || saved);
+      empty.hidden = !image.hidden;
+      note.textContent = file ? 'New photo chosen. It is used after you save.' : '';
+    });
+  });
+
+  /* Copy a list the server keeps, such as the newsletter addresses. The link still opens it if copying is blocked. */
+  document.querySelectorAll('[data-copy-list]').forEach((link) => {
+    link.addEventListener('click', async (event) => {
+      event.preventDefault();
+      try {
+        const response = await fetch(link.href, { headers: { Accept: 'text/plain' } });
+        if (!response.ok) throw new Error('The list did not load.');
+        await navigator.clipboard.writeText(await response.text());
+        document.querySelector('[data-copy-note]').textContent = link.dataset.copyList;
+      } catch (error) {
+        window.location.assign(link.href);
+      }
+    });
   });
 
   /* Password visibility. */

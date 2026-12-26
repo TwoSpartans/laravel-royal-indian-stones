@@ -1,103 +1,68 @@
-@extends('admin.layout')
+<x-admin.layout title="Categories" description="The materials in your public catalogue. Visitors see them in this order.">
+  <x-slot:actions>
+    <a class="ap-btn ap-btn-primary" href="{{ route('admin.categories.create') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add category</a>
+  </x-slot:actions>
 
-@section('documentTitle', 'Categories')
+  <div class="ap-card">
+    <x-admin.list-summary :total="$categories->count()" one="category" many="categories" :selectable="false" />
 
-@section('content')
-<div class="home-studio product-catalogue">
-  <nav class="home-path" aria-label="Breadcrumb">
-    <a href="{{ route('admin.dashboard') }}">Admin</a>
-    <span aria-hidden="true">/</span>
-    <span>Catalogue</span>
-    <span aria-hidden="true">/</span>
-    <span aria-current="page">Categories</span>
-  </nav>
-
-  <div class="home-studio-top">
-    <div>
-      <p class="home-kicker">Royal Indian Stones / Catalogue</p>
-      <h1>Categories</h1>
-      <p class="home-lead">Materials on the public catalogue. Order here is the order visitors see.</p>
-    </div>
-    <div class="home-studio-actions">
-      <a class="home-btn home-btn-primary" href="{{ route('admin.categories.create') }}">
-        <i class="bi bi-plus-lg" aria-hidden="true"></i>
-        Add category
-      </a>
-    </div>
+    @if($categories->isEmpty())
+      <x-admin.empty icon="grid" title="No categories yet" text="Add a material such as sandstone, then add its stones.">
+        <a class="ap-btn ap-btn-primary" href="{{ route('admin.categories.create') }}">Add category</a>
+      </x-admin.empty>
+    @else
+      <div class="ap-table-wrap">
+        <table class="ap-table">
+          <caption class="ap-sr">Categories</caption>
+          <thead>
+            <tr>
+              <th scope="col">Material</th>
+              <th scope="col">Page address</th>
+              <th scope="col" class="is-number">Stones</th>
+              <th scope="col">Order</th>
+              <th scope="col" class="ap-hide-tablet">Last changed</th>
+              <th scope="col"><span class="ap-sr">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($categories as $category)
+              <tr>
+                <td>
+                  <div class="ap-item">
+                    <span class="ap-item-photo">
+                      @if($category->image)
+                        <x-picture :src="$category->image" alt="" sizes="52px" loading="lazy" />
+                      @else
+                        <i class="bi bi-image" aria-hidden="true"></i>
+                      @endif
+                    </span>
+                    <span>
+                      <a class="ap-item-name" href="{{ route('admin.categories.edit', $category) }}">{{ $category->name }}</a>
+                      @unless($category->image)<span class="ap-item-note">No cover photo</span>@endunless
+                    </span>
+                  </div>
+                </td>
+                <td data-label="Page address">/{{ $category->slug }}</td>
+                <td data-label="Stones" class="is-number"><a href="{{ route('admin.products.index', ['category' => $category->id]) }}" aria-label="{{ $category->products_count }} stones in {{ $category->name }}">{{ $category->products_count }}</a></td>
+                <td data-label="Order"><x-admin.move :action="route('admin.categories.reorder')" :id="$category->id" :name="$category->name" :first="$loop->first" :last="$loop->last" /></td>
+                <td data-label="Last changed" class="is-date ap-hide-tablet"><x-admin.time :at="$category->updated_at" /></td>
+                <td>
+                  <div class="ap-row-actions">
+                    <a class="ap-icon-btn" href="{{ route('admin.categories.edit', $category) }}" aria-label="Edit {{ $category->name }}" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    <a class="ap-icon-btn" href="{{ url('/'.$category->slug) }}" target="_blank" rel="noopener" aria-label="View {{ $category->name }} on the website, opens a new tab" title="View on website"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                    @if($category->products_count > 0)
+                      <button class="ap-icon-btn" type="button" disabled aria-label="{{ $category->name }} cannot be deleted while it has stones" title="Move or delete its stones first"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    @else
+                      <x-admin.delete :action="route('admin.categories.destroy', $category)" :label="'Delete '.$category->name" :title="'Delete '.$category->name.'?'" text="Its page will stop working and its cover photo is removed. This cannot be undone." confirm="Delete category" />
+                    @endif
+                  </div>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+      <p class="ap-card-note">A category can be deleted once it has no stones.</p>
+    @endif
   </div>
-
-  <p class="blog-catalogue-count">{{ $categories->count() }} {{ $categories->count() === 1 ? 'category' : 'categories' }}</p>
-
-  <div class="home-stone-table-wrap">
-    <table class="home-stone-table product-catalogue-table">
-      <thead>
-        <tr>
-          <th>Material</th>
-          <th>Stones</th>
-          <th>Order</th>
-          <th><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @forelse($categories as $category)
-          <tr>
-            <td>
-              <a class="product-catalogue-stone" href="{{ route('admin.categories.edit', $category) }}">
-                @if($category->image)
-                  <img src="{{ asset($category->image) }}" alt="">
-                @else
-                  <span class="product-catalogue-missing">No cover</span>
-                @endif
-                <span>{{ $category->name }}</span>
-              </a>
-            </td>
-            <td>{{ $category->products_count }}</td>
-            <td>
-              <div class="category-order">
-                <form method="post" action="{{ route('admin.categories.reorder') }}">
-                  @csrf
-                  <input type="hidden" name="id" value="{{ $category->id }}">
-                  <input type="hidden" name="direction" value="up">
-                  <button class="home-btn home-btn-ghost" type="submit" @disabled($loop->first) aria-label="Move {{ $category->name }} up">
-                    <i class="bi bi-arrow-up" aria-hidden="true"></i>
-                  </button>
-                </form>
-                <form method="post" action="{{ route('admin.categories.reorder') }}">
-                  @csrf
-                  <input type="hidden" name="id" value="{{ $category->id }}">
-                  <input type="hidden" name="direction" value="down">
-                  <button class="home-btn home-btn-ghost" type="submit" @disabled($loop->last) aria-label="Move {{ $category->name }} down">
-                    <i class="bi bi-arrow-down" aria-hidden="true"></i>
-                  </button>
-                </form>
-              </div>
-            </td>
-            <td>
-              <div class="product-catalogue-actions">
-                <a class="product-catalogue-edit" href="{{ route('admin.categories.edit', $category) }}" aria-label="Edit {{ $category->name }}">
-                  <i class="bi bi-pencil" aria-hidden="true"></i>
-                </a>
-                @if($category->products_count > 0)
-                  <span class="product-editor-hint">Remove its stones first</span>
-                @else
-                  <form method="post" action="{{ route('admin.categories.destroy', $category) }}" onsubmit="return confirm('Delete this category?');">
-                    @csrf
-                    @method('DELETE')
-                    <button class="product-catalogue-edit" type="submit" aria-label="Delete {{ $category->name }}">
-                      <i class="bi bi-trash" aria-hidden="true"></i>
-                    </button>
-                  </form>
-                @endif
-              </div>
-            </td>
-          </tr>
-        @empty
-          <tr>
-            <td colspan="4" class="product-catalogue-empty">No categories yet.</td>
-          </tr>
-        @endforelse
-      </tbody>
-    </table>
-  </div>
-</div>
-@endsection
+</x-admin.layout>

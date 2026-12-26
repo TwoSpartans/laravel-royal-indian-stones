@@ -10,7 +10,7 @@
   var photoList = form.querySelector('[data-photo-list]');
   var specList = form.querySelector('[data-spec-list]');
   var specTemplate = document.getElementById('spec-row-template');
-  var nextSpecIndex = specList ? specList.querySelectorAll('.product-editor-spec').length : 0;
+  var nextSpecIndex = specList ? specList.querySelectorAll('[data-spec-row]').length : 0;
   var photoInput = document.getElementById('new-photos');
   var dropZone = form.querySelector('[data-drop-zone]');
   var uploadErrors = form.querySelector('[data-upload-errors]');
@@ -65,20 +65,16 @@
   function showSection(key, updateHash) {
     if (sections.indexOf(key) === -1) return;
     currentSection = key;
-    document.documentElement.dataset.productSection = key;
-    form.querySelectorAll('[data-product-panel]').forEach(function (panel) {
-      var on = panel.dataset.productPanel === key;
+    document.documentElement.dataset.panel = key;
+    form.querySelectorAll('[data-panel]').forEach(function (panel) {
+      var on = panel.dataset.panel === key;
       panel.classList.toggle('is-open', on);
     });
-    var selectedTab = null;
     form.querySelectorAll('[data-section-tab]').forEach(function (tab) {
       var selected = tab.dataset.sectionTab === key;
       tab.setAttribute('aria-selected', selected ? 'true' : 'false');
       tab.tabIndex = selected ? 0 : -1;
-      if (selected) selectedTab = tab;
     });
-    var crumb = form.querySelector('[data-crumb]');
-    if (crumb && selectedTab) crumb.textContent = selectedTab.dataset.label || '';
     if (updateHash) {
       var url = new URL(window.location.href);
       url.hash = key;
@@ -166,13 +162,12 @@
       overlayImage.src = image.currentSrc || image.src;
     }
     if (overlayAlt && alt) overlayAlt.value = alt.value;
-    overlay.hidden = false;
-    overlay.querySelector('[data-overlay-close]')?.focus();
+    overlay.showModal();
   }
 
   function closeOverlay() {
     if (!overlay) return;
-    overlay.hidden = true;
+    if (overlay.open) overlay.close();
     var opener = activeCard?.querySelector('[data-open-photo]');
     activeCard = null;
     opener?.focus();
@@ -254,7 +249,7 @@
   }
 
   function specRows() {
-    return specList ? Array.from(specList.querySelectorAll('.product-editor-spec')) : [];
+    return specList ? Array.from(specList.querySelectorAll('[data-spec-row]')) : [];
   }
 
   function renumberSpecs() {
@@ -365,7 +360,7 @@
     });
     if (!count) {
       var empty = document.createElement('p');
-      empty.className = 'product-spec-preview-empty';
+      empty.className = 'ap-help';
       empty.textContent = 'Complete rows appear here, in this order.';
       target.append(empty);
       return;
@@ -395,7 +390,7 @@
     if (!target) return;
     target.replaceChildren();
     var summary = document.createElement('p');
-    summary.className = 'product-editor-preview-summary';
+    summary.className = 'ap-page-preview-lead';
     summary.textContent = form.querySelector('#summary')?.value || 'Summary preview';
     target.append(summary);
     var detailTitle = document.createElement('h3');
@@ -406,8 +401,8 @@
     applicationTitle.textContent = 'Application Areas';
     target.append(applicationTitle);
     appendParagraphs(target, form.querySelector('#application')?.value);
-    var count = form.querySelector('[data-summary-count]');
-    if (count) count.textContent = String((form.querySelector('#summary')?.value || '').length);
+    var count = document.getElementById('summary-help');
+    if (count) count.textContent = (form.querySelector('#summary')?.value || '').length + ' of 180 characters.';
   }
 
   function renderSeo() {
@@ -422,18 +417,19 @@
     if (titleNode) titleNode.textContent = title;
     if (urlNode) urlNode.textContent = window.location.origin + '/' + (slug || 'stone-name');
     if (descriptionNode) descriptionNode.textContent = description;
-    var titleCount = form.querySelector('[data-title-count]');
-    var descriptionCount = form.querySelector('[data-description-count]');
+    var titleCount = document.getElementById('meta_title-help');
+    var descriptionCount = document.getElementById('meta_description-help');
     if (titleCount) titleCount.textContent = titleGuidance(titleValue.length, 50, 60, 'page title');
     if (descriptionCount) descriptionCount.textContent = titleGuidance(descriptionValue.length, 120, 160, 'description');
     var slugField = form.querySelector('#slug');
-    var slugHint = form.querySelector('[data-slug-hint]');
+    var slugHint = document.getElementById('slug-help');
     if (slugField) {
       var invalid = slugField.value.trim() !== '' && !slugPattern.test(slugField.value.trim());
-      slugField.classList.toggle('is-invalid', invalid);
+      if (invalid) slugField.setAttribute('aria-invalid', 'true');
+      else if (slugField.dataset.touched === '1') slugField.removeAttribute('aria-invalid');
       if (slugHint) slugHint.textContent = invalid
         ? 'Use only letters, numbers, hyphens, or underscores.'
-        : 'Use letters, numbers, hyphens, or underscores.';
+        : 'Use letters, numbers, hyphens, or underscores. Leave it empty to build it from the name.';
     }
   }
 
@@ -451,7 +447,7 @@
   }
 
   function setMark(name, state, text) {
-    document.querySelectorAll('[data-check="' + name + '"], [data-section-state="' + name + '"]').forEach(function (node) {
+    document.querySelectorAll('[data-check="' + name + '"]').forEach(function (node) {
       node.dataset.state = state;
       node.textContent = text;
     });
@@ -467,7 +463,6 @@
     var summary = form.querySelector('#summary')?.value.trim() || '';
     var title = form.querySelector('#meta_title')?.value.trim() || '';
     var description = form.querySelector('#meta_description')?.value.trim() || '';
-    var basicsError = form.querySelector('.product-editor-errors') && (!name || !material);
 
     setMark('name', name ? 'complete' : 'required', name ? 'Complete' : 'Required');
     setMark('category', material ? 'complete' : 'required', material ? 'Complete' : 'Required');
@@ -477,9 +472,6 @@
     setMark('summary', summary ? 'complete' : 'recommended', summary ? 'Complete' : 'Recommended');
     setMark('title', title ? 'complete' : 'recommended', title ? 'Complete' : 'Recommended');
     setMark('description', description ? 'complete' : 'recommended', description ? 'Complete' : 'Recommended');
-    setMark('basics', basicsError ? 'error' : (name && material ? 'complete' : 'required'), basicsError ? 'Error' : (name && material ? 'Complete' : 'Required'));
-    setMark('story', summary ? 'complete' : 'recommended', summary ? 'Complete' : 'Recommended');
-    setMark('search', title && description ? 'complete' : 'recommended', title && description ? 'Complete' : 'Recommended');
 
     var shown = !!form.querySelector('[data-published]')?.checked;
     form.querySelectorAll('[data-bar-name]').forEach(function (node) {
@@ -487,15 +479,8 @@
     });
     form.querySelectorAll('[data-bar-visibility]').forEach(function (node) {
       node.textContent = shown ? 'Shown' : 'Hidden';
-      node.classList.toggle('is-shown', shown);
-      node.classList.toggle('is-hidden', !shown);
+      node.classList.toggle('is-good', shown);
     });
-    var materialSelect = form.querySelector('#category_id');
-    var materialLabel = form.querySelector('[data-stone-material]');
-    if (materialLabel && materialSelect) {
-      var option = materialSelect.selectedOptions && materialSelect.selectedOptions[0];
-      materialLabel.textContent = option && option.value ? option.textContent : 'No material yet';
-    }
     var cover = form.querySelector('[data-stone-cover]');
     var coverEmpty = form.querySelector('[data-stone-cover-empty]');
     var coverSource = activeCards()[0]?.querySelector('img') || form.querySelector('[data-photo-preview] img');
@@ -519,7 +504,7 @@
     if (!previewFrame) return;
     previewFrame.replaceChildren();
     var gallery = document.createElement('div');
-    gallery.className = 'product-preview-gallery';
+    gallery.className = 'ap-page-preview-photos';
     activeCards().forEach(function (card) {
       var source = card.querySelector('img');
       if (!source) return;
@@ -576,6 +561,7 @@
     if (event.target === form.querySelector('#name') && form.querySelector('[data-slug-follows-name]') && form.querySelector('#slug')?.dataset.touched !== '1') {
       form.querySelector('#slug').value = event.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     }
+    if (event.target.willValidate && event.target.checkValidity()) event.target.removeAttribute('aria-invalid');
     markDirty();
     refreshStatus();
   });
@@ -597,14 +583,16 @@
     var invalid = form.querySelector(':invalid');
     if (invalid) {
       event.preventDefault();
-      var panel = invalid.closest('[data-product-panel]');
-      if (panel) showSection(panel.dataset.productPanel, false);
+      var panel = invalid.closest('[data-panel]');
+      if (panel) showSection(panel.dataset.panel, false);
       form.querySelectorAll('input, select, textarea').forEach(function (field) {
         if (field.willValidate && !field.checkValidity()) {
           field.setAttribute('aria-invalid', 'true');
         }
       });
-      openIssues();
+      setMode('error');
+      invalid.focus();
+      invalid.reportValidity();
       return;
     }
     renumberPhotos();
@@ -634,10 +622,6 @@
     var box = event.target.closest('[data-remove-image]');
     if (!box) return;
     var card = box.closest('[data-photo-card]');
-    if (box.checked && !window.confirm('Remove this photo when you save?')) {
-      box.checked = false;
-      return;
-    }
     setRemoved(card, box.checked);
   });
 
@@ -675,10 +659,6 @@
     renumberPhotos();
   });
 
-  form.querySelector('[data-pick-photos]')?.addEventListener('click', function () {
-    photoInput?.click();
-  });
-
   photoInput?.addEventListener('change', function () {
     if (filteringFiles) return;
     applyFiles(photoInput.files, false);
@@ -705,23 +685,14 @@
     if (event.target.closest('[data-overlay-up]')) moveCard(activeCard, -1);
     if (event.target.closest('[data-overlay-down]')) moveCard(activeCard, 1);
     if (event.target.closest('[data-overlay-remove]')) {
-      if (activeCard && window.confirm('Remove this photo when you save?')) {
-        setRemoved(activeCard, true);
-        closeOverlay();
-      }
+      if (activeCard) setRemoved(activeCard, true);
+      closeOverlay();
     }
   });
 
   overlayAlt?.addEventListener('input', syncOverlayAlt);
 
-  document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Escape') return;
-    if (issueModal && !issueModal.hidden) {
-      closeIssues();
-      return;
-    }
-    if (overlay && !overlay.hidden) closeOverlay();
-  });
+  overlay?.addEventListener('close', closeOverlay);
 
   form.querySelector('[data-add-spec]')?.addEventListener('click', function () {
     addSpecRow('', '');
@@ -729,7 +700,7 @@
   });
 
   specList?.addEventListener('click', function (event) {
-    var row = event.target.closest('.product-editor-spec');
+    var row = event.target.closest('[data-spec-row]');
     if (!row) return;
     if (event.target.closest('[data-spec-up]')) moveSpec(row, -1);
     if (event.target.closest('[data-spec-down]')) moveSpec(row, 1);
@@ -741,17 +712,26 @@
     if (event.target.closest('[data-remove-spec]')) {
       var label = row.querySelector('[data-spec-label]')?.value.trim();
       var value = row.querySelector('[data-spec-value]')?.value.trim();
-      if ((label || value) && !window.confirm('Remove this specification row?')) return;
-      row.remove();
-      renumberSpecs();
-      markDirty();
-      refreshStatus();
+      var remove = function () {
+        row.remove();
+        renumberSpecs();
+        markDirty();
+        refreshStatus();
+        form.querySelector('[data-add-spec]')?.focus();
+      };
+      if (!label && !value) {
+        remove();
+        return;
+      }
+      window.adminConfirm('Remove this row?', (label || 'No label') + ': ' + (value || 'no value'), 'Remove row').then(function (agreed) {
+        if (agreed) remove();
+      });
     }
   });
 
   specList?.addEventListener('dragstart', function (event) {
     var handle = event.target.closest('[data-spec-handle]');
-    dragSpec = handle ? handle.closest('.product-editor-spec') : null;
+    dragSpec = handle ? handle.closest('[data-spec-row]') : null;
     if (!dragSpec) return;
     dragSpec.classList.add('is-dragging');
     event.dataTransfer.effectAllowed = 'move';
@@ -759,7 +739,7 @@
 
   specList?.addEventListener('dragover', function (event) {
     if (!dragSpec) return;
-    var row = event.target.closest('.product-editor-spec');
+    var row = event.target.closest('[data-spec-row]');
     if (!row || row === dragSpec) return;
     event.preventDefault();
     var bounds = row.getBoundingClientRect();
@@ -818,46 +798,23 @@
     tabs[next].focus();
   });
 
-  var issueModal = document.querySelector('[data-issue-modal]');
-
-  function openIssues() {
-    if (!issueModal) return;
-    refreshStatus();
-    issueModal.hidden = false;
-    var clientNote = issueModal.querySelector('[data-issue-client]');
-    if (clientNote) clientNote.hidden = !!issueModal.querySelector('[data-issue-problem]');
-    issueModal.querySelector('[data-issue-close]')?.focus();
-  }
-
-  function closeIssues() {
-    if (!issueModal) return;
-    issueModal.hidden = true;
-  }
-
   document.querySelectorAll('[data-goto]').forEach(function (button) {
     button.addEventListener('click', function () {
       var key = button.dataset.goto;
-      closeIssues();
       showSection(fieldTabs[key] || 'basics', true);
+      form.querySelector('[data-section-nav]')?.scrollIntoView({ block: 'nearest' });
       var target = document.getElementById(key);
       if (target?.matches('input, textarea, select')) target.focus();
     });
   });
 
-  issueModal?.addEventListener('click', function (event) {
-    if (event.target === issueModal || event.target.closest('[data-issue-close]')) closeIssues();
-  });
-
-  form.querySelector('[data-open-preview]')?.addEventListener('click', function () {
+  document.querySelector('[data-open-preview]')?.addEventListener('click', function () {
     renderPreview();
-    if (!preview) return;
-    preview.hidden = false;
-    preview.querySelector('[data-preview-close]')?.focus();
+    preview?.showModal();
   });
 
   preview?.querySelector('[data-preview-close]')?.addEventListener('click', function () {
-    preview.hidden = true;
-    form.querySelector('[data-open-preview]')?.focus();
+    preview.close();
   });
 
   preview?.querySelector('[data-preview-desktop]')?.addEventListener('click', function (event) {
@@ -874,22 +831,9 @@
     preview.querySelector('[data-preview-desktop]')?.setAttribute('aria-pressed', 'false');
   });
 
-  document.querySelector('[data-duplicate-form]')?.addEventListener('submit', function (event) {
-    if (!window.confirm('Create a hidden copy of this stone? The original will not change.')) {
-      event.preventDefault();
-      return;
-    }
-    submitting = true;
-    dirty = false;
-  });
-
-  document.querySelector('[data-delete-form]')?.addEventListener('submit', function (event) {
-    if (!window.confirm('Delete this stone? It will leave the catalogue. Photographs that no other stone uses are removed too.')) {
-      event.preventDefault();
-      return;
-    }
-    submitting = true;
-    dirty = false;
+  /* Runs after the confirmation, so a stone being deleted does not ask about unsaved changes. */
+  window.addEventListener('submit', function (event) {
+    if (event.target.matches('[data-delete-form]') && !event.defaultPrevented) submitting = true;
   });
 
   window.addEventListener('hashchange', function () {
@@ -905,7 +849,4 @@
   showSection(currentSection, false);
   refreshStatus();
   if (form.dataset.saveMode === 'error') setMode('error');
-  if (issueModal && !issueModal.hidden) {
-    openIssues();
-  }
 })();

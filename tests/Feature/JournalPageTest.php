@@ -374,22 +374,21 @@ class JournalPageTest extends TestCase
         $this->assertSame(1, substr_count($html, 'id="journal-settings"'));
         $this->assertSame(3, substr_count($html, 'name="edit_posts[]"'));
         $this->assertSame(2, substr_count($html, 'name="closer_posts[]"'));
-        $response->assertSee('Journal page editor')
+        $response->assertSee('Both tabs are saved together.')
             ->assertSee('View public journal')
-            ->assertSee('Save Journal Page')
-            ->assertSee('Existing content loaded')
-            ->assertSee('Approximate preview of the public /blog landing, not the live page.')
+            ->assertSee('Save journal page')
+            ->assertSee('All changes saved')
+            ->assertSee('This is close to the public page, not an exact copy.')
             ->assertSee('enctype="multipart/form-data"', false)
             ->assertSee('name="_method" value="PUT"', false)
             ->assertSee('data-open-section="cover"', false)
             ->assertSee('Featured story')
-            ->assertSee('>Preview<', false)
+            ->assertSee('data-preview-open', false)
             ->assertSee('Hidden quarry note (hidden)')
             ->assertDontSee('Journal page saved')
             ->assertSee('Leave it blank to feature the latest published story')
             ->assertSee('Select a published story')
             ->assertSee('Use selected story')
-            ->assertSee('Clear slot leaves the field blank.')
             ->assertDontSee('data-journal-panel="maker"', false)
             ->assertDontSee('data-journal-panel="closer"', false)
             ->assertDontSee('data-journal-panel="overview"', false)
@@ -432,7 +431,7 @@ class JournalPageTest extends TestCase
             ->assertSee('Older courtyard note')
             ->assertDontSee('Hidden quarry note')
             ->assertDontSee('Approximate preview')
-            ->assertDontSee('Journal page editor');
+            ->assertDontSee('Save journal page');
     }
 
     public function test_journal_save_keeps_every_section_and_stores_a_repeated_story_once(): void

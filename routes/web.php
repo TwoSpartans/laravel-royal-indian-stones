@@ -89,6 +89,7 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::post('/inquiries/{enquiry}/replies', [AdminBulkEnquiryController::class, 'storeReply'])->name('inquiries.replies.store');
     Route::get('/inquiries/{enquiry}/attachments/{attachment}', [AdminBulkEnquiryController::class, 'download'])->name('inquiries.attachments.download');
     Route::get('/newsletter', [AdminNewsletterController::class, 'index'])->name('newsletter');
+    Route::get('/newsletter/addresses', [AdminNewsletterController::class, 'addresses'])->name('newsletter.addresses');
     Route::delete('/newsletter/{subscriber}', [AdminNewsletterController::class, 'destroy'])->name('newsletter.destroy');
     Route::get('/posts', [AdminPostController::class, 'index'])->name('posts.index');
     Route::get('/posts/studio/create', [BlogStudioController::class, 'create'])->name('posts.studio.create');
@@ -113,6 +114,7 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::put('/post-categories/{postCategory}', [PostCategoryController::class, 'update'])->name('post-categories.update');
     Route::delete('/post-categories/{postCategory}', [PostCategoryController::class, 'destroy'])->name('post-categories.destroy');
     Route::get('/comments', [AdminCommentController::class, 'index'])->name('comments.index');
+    Route::post('/comments/bulk', [AdminCommentController::class, 'bulk'])->name('comments.bulk');
     Route::post('/comments/{comment}/approve', [AdminCommentController::class, 'approve'])->name('comments.approve');
     Route::delete('/comments/{comment}', [AdminCommentController::class, 'destroy'])->name('comments.destroy');
     Route::get('/journal', [JournalSettingController::class, 'edit'])->name('journal.edit');
@@ -143,6 +145,7 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::post('/products/{product}/duplicate', [AdminProductController::class, 'duplicate'])->name('products.duplicate');
     Route::delete('/products/{product}', [AdminProductController::class, 'destroy'])->name('products.destroy');
     Route::get('/outreach', [OutreachController::class, 'index'])->name('outreach.index');
+    Route::post('/outreach/warnings/bulk', [OutreachController::class, 'bulk'])->name('outreach.warnings.bulk');
     Route::post('/outreach/warnings/ignore', [OutreachController::class, 'ignore'])->name('outreach.warnings.ignore');
     Route::delete('/outreach/warnings/ignore', [OutreachController::class, 'restore'])->name('outreach.warnings.restore');
     Route::get('/outreach/mentions', [OutreachMentionController::class, 'index'])->name('outreach.mentions.index');

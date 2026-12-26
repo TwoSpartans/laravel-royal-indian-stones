@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\Product;
 use App\Models\SampleSize;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,5 +45,32 @@ class AdminSampleSizeTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->post('/admin/sample-sizes', ['dimensions' => '60 × 60 cm'])
             ->assertSessionHasErrorsIn('newSize', ['dimensions']);
+    }
+
+    public function test_sample_products_are_found_by_name_and_category(): void
+    {
+        $products = collect(['Sandstone' => 'Garden Buff', 'Granite' => 'Garden Black'])->map(function (string $name, string $material): Product {
+            $category = Category::query()->create(['name' => $material, 'slug' => strtolower($material), 'position' => 0]);
+
+            return Product::query()->create([
+                'category_id' => $category->id,
+                'name' => $name,
+                'slug' => str($name)->slug()->toString(),
+                'color' => 'Buff',
+                'finishes' => ['Natural'],
+                'applications' => ['Paving'],
+                'summary' => 'A stone.',
+                'is_published' => true,
+            ]);
+        });
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('admin.sample-products.index', ['q' => 'garden', 'category' => $products['Granite']->category_id]))
+            ->assertOk()
+            ->assertSee('Garden Black')
+            ->assertDontSee('Garden Buff');
+        $this->get(route('admin.sample-products.index', ['q' => 'marble']))
+            ->assertOk()
+            ->assertSee('No stone matched.');
     }
 }

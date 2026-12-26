@@ -106,7 +106,7 @@ class AdminProductEditorTest extends TestCase
             ->assertOk()
             ->assertSee('Check the highlighted fields')
             ->assertSee('aria-invalid="true"', false)
-            ->assertSee('id="product-panel-basics" class="home-card product-panel is-open"', false);
+            ->assertSee('id="product-panel-basics" class="ap-card-body ap-form ap-panel is-open"', false);
 
         $this->assertSame(1, Product::query()->count());
     }

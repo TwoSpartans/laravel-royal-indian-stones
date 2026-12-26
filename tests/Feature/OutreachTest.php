@@ -526,6 +526,80 @@ class OutreachTest extends TestCase
             ->assertSee('United Kingdom');
     }
 
+    public function test_several_warnings_are_ignored_and_restored_together(): void
+    {
+        $category = $this->sandstone();
+        $stones = collect(['Kept Sandstone', 'Other Sandstone'])->map(fn (string $name): Product => Product::query()->create([
+            'category_id' => $category->id,
+            'name' => $name,
+            'slug' => str($name)->slug()->toString(),
+            'color' => 'Buff',
+            'finishes' => ['Natural'],
+            'applications' => ['Paving'],
+            'summary' => 'A buff sandstone.',
+            'meta_title' => $name.', Manufacturer and Supplier',
+            'meta_description' => 'Buff sandstone from Jodhpur, supplied for courtyard paving and garden paths.',
+            'is_published' => true,
+        ]));
+        $keys = $stones->map(fn (Product $stone): string => 'product:'.$stone->id.':title-trade')->all();
+        $unknown = 'product:999999:title-trade';
+
+        $this->post(route('admin.outreach.warnings.bulk'), ['action' => 'ignore', 'warnings' => $keys])->assertRedirect('/admin/login');
+        $this->assertDatabaseCount('outreach_ignored_warnings', 0);
+
+        $this->actingAs(User::factory()->create());
+        $this->post(route('admin.outreach.warnings.bulk'), ['action' => 'ignore', 'warnings' => [...$keys, $unknown], 'return_gap' => 'title-trade'])
+            ->assertRedirect(route('admin.outreach.index', ['gap' => 'title-trade']))
+            ->assertSessionHas('status', '2 warnings ignored.');
+        $this->assertDatabaseCount('outreach_ignored_warnings', 2);
+
+        $this->post(route('admin.outreach.warnings.bulk'), ['action' => 'restore', 'warnings' => [$keys[0]], 'show' => 'ignored'])
+            ->assertSessionHas('status', '1 warning restored.');
+        $this->assertDatabaseCount('outreach_ignored_warnings', 1);
+        $this->assertDatabaseHas('outreach_ignored_warnings', ['subject_id' => $stones[1]->id]);
+
+        $this->post(route('admin.outreach.warnings.bulk'), ['action' => 'ignore'])
+            ->assertSessionHasErrors(['warnings' => 'Select at least one warning first.']);
+    }
+
+    public function test_warnings_are_searched_by_name(): void
+    {
+        $category = $this->sandstone();
+        foreach (['Quarry Buff', 'Garden Grey'] as $name) {
+            Product::query()->create([
+                'category_id' => $category->id,
+                'name' => $name,
+                'slug' => str($name)->slug()->toString(),
+                'color' => 'Buff',
+                'finishes' => ['Natural'],
+                'applications' => ['Paving'],
+                'summary' => 'A sandstone.',
+                'is_published' => true,
+            ]);
+        }
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.outreach.index', ['q' => 'quarry']))
+            ->assertOk()
+            ->assertSee('Quarry Buff')
+            ->assertDontSee('Garden Grey');
+    }
+
+    public function test_mentions_are_filtered_by_words_and_status(): void
+    {
+        OutreachMention::factory()->create(['publication' => 'Stone World']);
+        OutreachMention::factory()->published()->create(['publication' => 'Stone Journal']);
+        OutreachMention::factory()->create(['publication' => 'Garden Weekly', 'offered_url' => '/granite']);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.outreach.mentions.index', ['q' => 'stone', 'status' => 'published']))
+            ->assertOk()
+            ->assertSee('Stone Journal')
+            ->assertDontSee('Stone World')
+            ->assertDontSee('Garden Weekly')
+            ->assertViewHas('counts', ['' => 2, 'published' => 1, 'to_contact' => 1]);
+    }
+
     private function sandstone(): Category
     {
         return Category::query()->create([
