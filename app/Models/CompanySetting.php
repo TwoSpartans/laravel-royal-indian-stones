@@ -39,7 +39,7 @@ class CompanySetting extends Model
     }
 
     /**
-     * Samples, contact hours, map link and reply time start empty, so their rows stay hidden until they are entered.
+     * Samples and the map link start empty, so their rows stay hidden until they are entered.
      *
      * @return array<string, string>
      */
@@ -49,6 +49,8 @@ class CompanySetting extends Model
             'brand_statement' => 'Royal Indian Stones is the natural stone brand of Royal Indian Exports, Jodhpur, India.',
             'summary' => 'Royal Indian Stones is the natural stone brand of Royal Indian Exports, a registered Indian exporter, manufacturer and factory owner in Jodhpur.',
             'phone' => '+91 876 987 3114',
+            'contact_hours' => '10 am to 7 pm, Indian Standard Time (IST)',
+            'reply_time' => 'in 1-2 working days',
             'minimum_order' => 'One 20 ft container, about 27 tons',
             'container_quantity' => 'About 975 m² at 7-15 mm thick, down to 230 m² at 45-55 mm. This can vary by about 10% and depends on your port’s weight limit.',
             'time_to_port' => '3-4 weeks after a confirmed order or letter of credit, for standard sizes',

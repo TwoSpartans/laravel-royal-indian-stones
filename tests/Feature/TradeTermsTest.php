@@ -31,6 +31,12 @@ class TradeTermsTest extends TestCase
     public function test_contact_shows_the_terms_and_hides_rows_without_a_value(): void
     {
         $this->get('/contact')->assertOk()
+            ->assertSee('10 am to 7 pm, Indian Standard Time (IST)')
+            ->assertSee('We usually reply in 1-2 working days.');
+
+        CompanySetting::current()->fill(['contact_hours' => null, 'reply_time' => null])->save();
+
+        $this->get('/contact')->assertOk()
             ->assertSee('id="trade-terms"', false)
             ->assertSee('One 20 ft container, about 27 tons')
             ->assertSee('Mundra, India. Other ports on request.')

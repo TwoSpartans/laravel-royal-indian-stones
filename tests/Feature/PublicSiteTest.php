@@ -176,7 +176,7 @@ class PublicSiteTest extends TestCase
             ->assertOk()
             ->assertJson([
                 'ok' => true,
-                'message' => 'Thank you. We have received your enquiry. Your reference is '.Enquiry::query()->sole()->reference.'. We will reply to asha@example.com.',
+                'message' => 'Thank you. We have received your enquiry. Your reference is '.Enquiry::query()->sole()->reference.'. We will reply to asha@example.com. We usually reply in 1-2 working days.',
             ]);
 
         $this->assertDatabaseHas('enquiries', [
