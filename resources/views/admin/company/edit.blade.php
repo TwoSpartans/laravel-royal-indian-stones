@@ -21,8 +21,9 @@
     ],
   ];
   $optional = ['contact_hours', 'map_url', 'reply_time'];
+  $registrations = [...(session()->hasOldInput() ? array_values((array) old('registrations', [])) : $settings->allRegistrations()), []];
 @endphp
-<x-admin.layout title="Company and trade terms" description="Contact, stone pages, stone categories, the footer and the linked FAQ answers read these details from here.">
+<x-admin.layout title="Company and trade terms" description="About, Contact, stone pages, stone categories, the footer and the linked FAQ answers read these details from here.">
   <form class="ap-stack" method="post" action="{{ route('admin.company.update') }}" data-unsaved>
     @csrf
     @method('PUT')
@@ -33,6 +34,15 @@
         @endforeach
       </x-admin.section>
     @endforeach
+    <x-admin.section title="Company registrations" text="A registration appears on About, Contact and in the footer once it has a number. Never enter bank details or personal ID numbers here. Save to get another empty row.">
+      @foreach($registrations as $index => $registration)
+        <div class="ap-form-row">
+          @foreach(['name' => ['Registration', 120], 'meaning' => ['What it shows', 255], 'number' => ['Number', 60]] as $field => [$label, $length])
+            <x-admin.input :label="$label.' '.($index + 1)" :name="'registrations['.$index.']['.$field.']'" :value="$registration[$field] ?? ''" :maxlength="$length" autocomplete="off" />
+          @endforeach
+        </div>
+      @endforeach
+    </x-admin.section>
     <x-admin.form-actions label="Save details" />
   </form>
 </x-admin.layout>

@@ -6,6 +6,9 @@
         <div class="col-lg-5 col-md-6 footer-contact">
           <h4>ROYAL INDIAN EXPORTS</h4>
           <p class="footer-brand">{{ $company->brand_statement }}</p>
+          @if($company->publishedRegistrations() !== [])
+            <p class="footer-registrations">Registered Indian exporter: {{ collect($company->publishedRegistrations())->map(fn (array $registration): string => $registration['short'].' '.$registration['number'])->implode(' · ') }}</p>
+          @endif
           <p>
             Rajpurohit Bhawan <br>
             Plot-17, Golf Course Road, Air Force<br>

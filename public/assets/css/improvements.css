@@ -815,3 +815,7 @@ a.about-principle:hover{transform:none}
 .category-questions h3{margin:0 0 6px;font-size:1.125rem;font-weight:600}
 .category-questions p{max-width:70ch;margin:0 0 24px}
 .product-data-sheet{margin:16px 0 0}
+.company-registrations thead th{font-size:var(--small);font-weight:600;color:var(--ris-muted)}
+.company-registrations td:last-child{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#footer .footer-top .footer-contact .footer-registrations{max-width:42ch;margin-bottom:12px;font-variant-numeric:tabular-nums}
+@media(max-width:575px){.company-registrations thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

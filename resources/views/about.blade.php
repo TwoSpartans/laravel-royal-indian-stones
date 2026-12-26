@@ -72,6 +72,7 @@
         <h2>Quality Natural Stone at Competitive Prices</h2>
         <p>Our knowledge of India's stone quarries and close relationships with suppliers allow us to offer a wide selection of natural stones at competitive prices. We help customers choose the right material, finish and size to suit their design preferences, project requirements and budget.</p>
       </div>
+      <x-company-registrations />
     </div>
   </section>
 </main>

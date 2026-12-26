@@ -31,7 +31,26 @@ class CompanySettingController extends Controller
             'payment_custom' => ['required', 'string', 'max:255'],
             'port' => ['required', 'string', 'max:255'],
             'inspection' => ['required', 'string', 'max:255'],
-        ], ['phone.regex' => 'Start the phone number with + and the country code, for example +91 876 987 3114.']);
+            'registrations' => ['nullable', 'array', 'max:20'],
+            'registrations.*.name' => ['nullable', 'required_with:registrations.*.meaning,registrations.*.number', 'string', 'max:120'],
+            'registrations.*.meaning' => ['nullable', 'string', 'max:255'],
+            'registrations.*.number' => ['nullable', 'string', 'max:60'],
+        ], [
+            'phone.regex' => 'Start the phone number with + and the country code, for example +91 876 987 3114.',
+            'registrations.*.name.required_with' => 'Name the registration, or empty the whole row.',
+        ]);
+
+        if (array_key_exists('registrations', $data)) {
+            $data['registrations'] = collect($data['registrations'])
+                ->filter(fn (array $registration): bool => filled($registration['name'] ?? null))
+                ->map(fn (array $registration): array => [
+                    'name' => $registration['name'],
+                    'meaning' => (string) ($registration['meaning'] ?? ''),
+                    'number' => (string) ($registration['number'] ?? ''),
+                ])
+                ->values()
+                ->all();
+        }
 
         CompanySetting::current()->fill($data)->save();
 

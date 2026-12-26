@@ -91,16 +91,43 @@ class TradeTermsTest extends TestCase
         $this->get('/faq')->assertOk()->assertSee('<p>Yes. A standard sample is 20 × 20 cm and costs USD 100, with each additional sample at USD 50. Shipping is USD 35.50 per order.</p>', false);
     }
 
-    #[DataProvider('wrongDetails')]
-    public function test_wrong_company_details_are_not_saved(string $field, string $value): void
+    public function test_a_registration_is_shown_only_when_it_has_a_number(): void
     {
-        $this->actingAs(User::factory()->create())->put('/admin/company', $this->details([$field => $value]))->assertSessionHasErrors($field);
+        $this->get('/aboutus')->assertOk()
+            ->assertSee('Registered Indian exporter: IEC 1309006687 · GST 08ASYPP8166A1Z4')
+            ->assertSee('<td>We are registered to export from India</td><td>1309006687</td>', false)
+            ->assertDontSee('CAPEXIL');
+
+        $this->actingAs(User::factory()->create())->put('/admin/company', $this->details(['registrations' => [
+            ['name' => 'IEC (Importer Exporter Code)', 'meaning' => 'We are registered to export from India', 'number' => ''],
+            ['name' => 'CAPEXIL', 'meaning' => 'We are registered with this export promotion council', 'number' => 'EXAMPLE-1'],
+            ['name' => '', 'meaning' => '', 'number' => ''],
+        ]]))->assertSessionHasNoErrors();
+
+        $this->assertCount(2, CompanySetting::current()->registrations);
+        foreach (['/aboutus', '/contact'] as $page) {
+            $this->get($page)->assertOk()->assertSee('Registered Indian exporter: CAPEXIL EXAMPLE-1')->assertDontSee('1309006687')->assertDontSee('08ASYPP8166A1Z4');
+        }
+        $this->get('/admin/company')->assertOk()->assertSee('IEC (Importer Exporter Code)');
+    }
+
+    public function test_the_registrations_disappear_when_none_has_a_number(): void
+    {
+        CompanySetting::current()->fill(['registrations' => [['name' => 'GST', 'meaning' => '', 'number' => '']]])->save();
+
+        $this->get('/aboutus')->assertOk()->assertDontSee('Company registrations')->assertDontSee('Registered Indian exporter:');
+    }
+
+    #[DataProvider('wrongDetails')]
+    public function test_wrong_company_details_are_not_saved(string $field, mixed $value, ?string $error = null): void
+    {
+        $this->actingAs(User::factory()->create())->put('/admin/company', $this->details([$field => $value]))->assertSessionHasErrors($error ?? $field);
 
         $this->assertDatabaseEmpty('company_settings');
     }
 
     /**
-     * @return array<string, array{string, string}>
+     * @return array<string, array{0: string, 1: mixed, 2?: string}>
      */
     public static function wrongDetails(): array
     {
@@ -108,6 +135,7 @@ class TradeTermsTest extends TestCase
             'empty minimum order' => ['minimum_order', ''],
             'unsafe map link' => ['map_url', 'javascript:alert(1)'],
             'phone without a country code' => ['phone', '876 987 3114'],
+            'registration number without a name' => ['registrations', [['name' => '', 'meaning' => '', 'number' => '123']], 'registrations.0.name'],
         ];
     }
 
@@ -154,8 +182,8 @@ class TradeTermsTest extends TestCase
     }
 
     /**
-     * @param  array<string, string>  $changes
-     * @return array<string, string>
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
      */
     private function details(array $changes = []): array
     {

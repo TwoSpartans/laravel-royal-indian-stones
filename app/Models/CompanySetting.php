@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\SampleOffer;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * The one place for company details and stone trade terms shown on the website.
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
     'payment_custom',
     'port',
     'inspection',
+    'registrations',
 ])]
 class CompanySetting extends Model
 {
@@ -39,9 +41,9 @@ class CompanySetting extends Model
     }
 
     /**
-     * The map link starts empty, so its row stays hidden until it is entered.
+     * The map link and the CAPEXIL number start empty, so they stay hidden until they are entered.
      *
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     public static function defaults(): array
     {
@@ -58,7 +60,36 @@ class CompanySetting extends Model
             'payment_custom' => '50% in advance by bank transfer, and 50% against a scanned copy of the Bill of Lading',
             'port' => 'Mundra, India. Other ports on request.',
             'inspection' => 'We check every shipment. You may also appoint an independent inspector.',
+            'registrations' => [
+                ['name' => 'IEC (Importer Exporter Code)', 'meaning' => 'We are registered to export from India', 'number' => '1309006687'],
+                ['name' => 'GST', 'meaning' => 'We are registered for tax in India', 'number' => '08ASYPP8166A1Z4'],
+                ['name' => 'CAPEXIL', 'meaning' => 'We are registered with this export promotion council', 'number' => ''],
+            ],
         ];
+    }
+
+    /**
+     * Every registration for the settings page, including those without a number.
+     *
+     * @return list<array{name: string, meaning: string, number: string}>
+     */
+    public function allRegistrations(): array
+    {
+        return $this->registrations ?? self::defaults()['registrations'];
+    }
+
+    /**
+     * The registrations with a number. "short" is the name without the words in brackets.
+     *
+     * @return list<array{name: string, short: string, meaning: string, number: string}>
+     */
+    public function publishedRegistrations(): array
+    {
+        return collect($this->allRegistrations())
+            ->filter(fn (array $registration): bool => filled($registration['number']))
+            ->map(fn (array $registration): array => [...$registration, 'short' => Str::before($registration['name'], ' (')])
+            ->values()
+            ->all();
     }
 
     /**
@@ -91,6 +122,14 @@ class CompanySetting extends Model
     public function whatsappUrl(): string
     {
         return 'https://wa.me/'.ltrim($this->phoneNumber(), '+');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['registrations' => 'array'];
     }
 
     protected static function booted(): void
