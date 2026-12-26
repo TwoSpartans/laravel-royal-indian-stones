@@ -2,7 +2,7 @@
   <x-admin.inbox-tabs />
 
   <div class="ap-card">
-    <x-admin.filter-tabs label="Message state" route="admin.enquiries" parameter="state" :list="$list" :current="$state" :tabs="['' => 'All', 'new' => 'New', 'handled' => 'Handled']" :counts="$stateCounts" />
+    <x-admin.filter-tabs label="Message state" route="admin.enquiries" parameter="state" :list="$list" :current="$state" :tabs="['' => 'All', 'new' => 'New', 'handled' => 'Handled', 'spam' => 'Spam']" :counts="$stateCounts" />
 
     <form class="ap-filters" method="get" action="{{ route('admin.enquiries') }}" role="search" aria-label="Messages">
       @if($state !== '')<input type="hidden" name="state" value="{{ $state }}">@endif
@@ -37,7 +37,6 @@
           </thead>
           <tbody>
             @foreach($enquiries as $enquiry)
-              @php $isNew = $enquiry->status === \App\Enums\EnquiryStatus::New; @endphp
               <tr>
                 <td class="is-check"><input type="checkbox" name="messages[]" value="{{ $enquiry->id }}" form="message-bulk" data-bulk-item aria-label="Select the message from {{ $enquiry->name }}"></td>
                 <td class="is-lead">
@@ -48,7 +47,7 @@
                   <strong class="ap-item-subject">{{ $enquiry->subject }}</strong>
                   <span class="ap-item-note">{{ \Illuminate\Support\Str::limit($enquiry->message, 110) }}</span>
                 </td>
-                <td data-label="State"><x-admin.badge :tone="$isNew ? 'warn' : null">{{ $isNew ? 'New' : 'Handled' }}</x-admin.badge></td>
+                <td data-label="State"><x-admin.message-state :status="$enquiry->status" /></td>
                 <td data-label="Received" class="is-date"><x-admin.time :at="$enquiry->created_at" /></td>
                 <td>
                   <div class="ap-row-actions">

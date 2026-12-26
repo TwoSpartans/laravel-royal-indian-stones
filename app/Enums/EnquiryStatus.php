@@ -9,6 +9,7 @@ enum EnquiryStatus: string
     case Quoted = 'quoted';
     case FollowUp = 'follow_up';
     case Closed = 'closed';
+    case Spam = 'spam';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum EnquiryStatus: string
             self::Quoted => 'Quoted',
             self::FollowUp => 'Follow-up',
             self::Closed => 'Closed',
+            self::Spam => 'Spam',
         };
     }
 }

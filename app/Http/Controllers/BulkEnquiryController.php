@@ -9,6 +9,7 @@ use App\Mail\EnquiryBuyerReceived;
 use App\Models\Enquiry;
 use App\Models\Product;
 use App\Services\ReferenceGenerator;
+use App\Support\EnquirySpam;
 use App\Support\FormResponse;
 use App\Support\OutboundMail;
 use Illuminate\Http\UploadedFile;
@@ -41,10 +42,12 @@ class BulkEnquiryController extends Controller
             $message = $requirements !== '' ? $requirements : 'Bulk and export quotation request.';
         }
 
+        $isSpam = EnquirySpam::looksLikeSpam($data['name'], $message, $requirements);
+
         $enquiry = Enquiry::query()->create([
             'reference' => $references->next('INQ'),
             'inquiry_type' => Enquiry::BULK,
-            'status' => EnquiryStatus::New,
+            'status' => $isSpam ? EnquiryStatus::Spam : EnquiryStatus::New,
             'quotation_status' => 'not_started',
             'follow_up_status' => 'none',
             'name' => $data['name'],
@@ -82,8 +85,8 @@ class BulkEnquiryController extends Controller
 
         RateLimiter::hit($key, 30);
 
-        defer(function () use ($enquiry): void {
-            if (! OutboundMail::canSend()) {
+        defer(function () use ($enquiry, $isSpam): void {
+            if ($isSpam || ! OutboundMail::canSend()) {
                 return;
             }
 

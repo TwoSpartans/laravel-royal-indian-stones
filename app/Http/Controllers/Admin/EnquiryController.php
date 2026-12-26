@@ -23,16 +23,18 @@ class EnquiryController extends Controller
     public function index(Request $request): View|RedirectResponse
     {
         $list = AdminList::from($request, self::SORTS, self::FILTERS);
-        $state = in_array($request->query('state'), ['new', 'handled'], true) ? $request->query('state') : '';
+        $state = in_array($request->query('state'), ['new', 'handled', 'spam'], true) ? $request->query('state') : '';
 
         $matches = Enquiry::query()->messages()
             ->when($list->search !== '', fn (Builder $query) => AdminList::whereContains($query, ['reference', 'name', 'email', 'subject', 'message', 'product'], $list->search));
         $newCount = (clone $matches)->where('status', EnquiryStatus::New)->count();
+        $spamCount = (clone $matches)->where('status', EnquiryStatus::Spam)->count();
         $total = (clone $matches)->count();
 
         $enquiries = $list->paginate($matches
             ->when($state === 'new', fn (Builder $query) => $query->where('status', EnquiryStatus::New))
-            ->when($state === 'handled', fn (Builder $query) => $query->whereNot('status', EnquiryStatus::New))
+            ->when($state === 'handled', fn (Builder $query) => $query->whereNotIn('status', [EnquiryStatus::New, EnquiryStatus::Spam]))
+            ->when($state === 'spam', fn (Builder $query) => $query->where('status', EnquiryStatus::Spam))
             ->orderBy($list->sortKey() === 'name' ? 'name' : 'created_at', $list->direction())
             ->orderBy('id', $list->direction()));
 
@@ -40,7 +42,7 @@ class EnquiryController extends Controller
             'enquiries' => $enquiries,
             'list' => $list,
             'state' => $state,
-            'stateCounts' => ['' => $total, 'new' => $newCount, 'handled' => $total - $newCount],
+            'stateCounts' => ['' => $total, 'new' => $newCount, 'handled' => $total - $newCount - $spamCount, 'spam' => $spamCount],
         ]);
     }
 

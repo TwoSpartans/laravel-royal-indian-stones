@@ -9,6 +9,7 @@ use App\Mail\EnquiryReceived;
 use App\Models\Enquiry;
 use App\Models\Product;
 use App\Services\ReferenceGenerator;
+use App\Support\EnquirySpam;
 use App\Support\FormResponse;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,10 +34,12 @@ class EnquiryController extends Controller
             ? Product::query()->where('name', $productName)->orWhere('slug', $productName)->first()
             : null;
 
+        $isSpam = EnquirySpam::looksLikeSpam($data['name'], $data['subject'], $data['message']);
+
         $enquiry = Enquiry::query()->create([
             'reference' => $references->next('INQ'),
             'inquiry_type' => 'contact',
-            'status' => EnquiryStatus::New,
+            'status' => $isSpam ? EnquiryStatus::Spam : EnquiryStatus::New,
             'name' => $data['name'],
             'email' => $data['email'],
             'subject' => $data['subject'],
@@ -51,11 +54,13 @@ class EnquiryController extends Controller
 
         RateLimiter::hit($key, 30);
 
-        try {
-            Mail::to((string) config('mail.enquiry_address'))->send(new EnquiryReceived($enquiry));
-            Mail::to($enquiry->email)->send(new EnquiryBuyerReceived($enquiry));
-        } catch (Throwable $exception) {
-            report($exception);
+        if (! $isSpam) {
+            try {
+                Mail::to((string) config('mail.enquiry_address'))->send(new EnquiryReceived($enquiry));
+                Mail::to($enquiry->email)->send(new EnquiryBuyerReceived($enquiry));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         return FormResponse::make(true, 'Your enquiry has been received. Thank you for sharing your requirements.');

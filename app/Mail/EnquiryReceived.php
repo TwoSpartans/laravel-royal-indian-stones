@@ -19,7 +19,7 @@ class EnquiryReceived extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: $this->enquiry->subject,
+            subject: 'New website enquiry '.$this->enquiry->reference,
             replyTo: [new Address($this->enquiry->email, $this->enquiry->name)],
         );
     }

@@ -1,5 +1,6 @@
 Name: {!! $enquiry->name !!}
 Email: {!! $enquiry->email !!}
+Subject: {!! $enquiry->subject !!}
 @if($enquiry->product)
 Product: {!! $enquiry->product !!}
 @endif

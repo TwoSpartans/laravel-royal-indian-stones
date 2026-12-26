@@ -31,7 +31,7 @@
               <li>
                 <a href="{{ $enquiry->isBulk() ? route('admin.inquiries.show', $enquiry) : route('admin.enquiries.show', $enquiry) }}">
                   <span class="ap-rows-main"><strong>{{ $enquiry->name }}</strong><span class="ap-item-note">{{ $enquiry->subject }}</span></span>
-                  @if($enquiry->status === \App\Enums\EnquiryStatus::New)<x-admin.badge tone="warn">New</x-admin.badge>@endif
+                  @if(in_array($enquiry->status, [\App\Enums\EnquiryStatus::New, \App\Enums\EnquiryStatus::Spam], true))<x-admin.message-state :status="$enquiry->status" />@endif
                   <span class="ap-rows-date"><x-admin.time :at="$enquiry->created_at" /></span>
                 </a>
               </li>

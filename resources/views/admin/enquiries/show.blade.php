@@ -9,6 +9,10 @@
     <a class="ap-btn ap-btn-primary" href="mailto:{{ rawurlencode($enquiry->email) }}?subject={{ rawurlencode('Re: '.$enquiry->subject) }}"><i class="bi bi-reply" aria-hidden="true"></i> Reply by email</a>
   </x-slot:actions>
 
+  @if($enquiry->status === \App\Enums\EnquiryStatus::Spam)
+    <x-admin.alert tone="warn">This message looked like spam, so no emails were sent. If it is genuine, mark it new and reply to the sender.</x-admin.alert>
+  @endif
+
   <div class="ap-columns">
     <section class="ap-card" aria-labelledby="message-title">
       <div class="ap-card-head"><h2 id="message-title">{{ $enquiry->subject }}</h2></div>
@@ -17,7 +21,7 @@
 
     <div class="ap-stack">
       <section class="ap-card" aria-labelledby="sender-title">
-        <div class="ap-card-head"><h2 id="sender-title">Sender</h2><x-admin.badge :tone="$isNew ? 'warn' : null">{{ $isNew ? 'New' : 'Handled' }}</x-admin.badge></div>
+        <div class="ap-card-head"><h2 id="sender-title">Sender</h2><x-admin.message-state :status="$enquiry->status" /></div>
         <dl class="ap-facts">
           <x-admin.fact label="Name">{{ $enquiry->name }}</x-admin.fact>
           <x-admin.fact label="Email">{{ $enquiry->email }}</x-admin.fact>
