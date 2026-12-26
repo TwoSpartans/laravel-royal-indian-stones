@@ -33,6 +33,21 @@ final readonly class SampleOffer
         return self::money($this->settings->standard_first_price).' for the first sample, then '.self::money($this->settings->standard_additional_price).' each';
     }
 
+    /**
+     * The sample terms in full sentences, for the FAQ and the trade terms table.
+     */
+    public function summary(): string
+    {
+        $usd = fn (mixed $amount): string => 'USD '.ltrim(self::money($amount), '$');
+
+        return collect([
+            'A standard sample is '.$this->size().' and costs '.$usd($this->settings->standard_first_price).', with each additional sample at '.$usd($this->settings->standard_additional_price).'.',
+            $this->settings->shipping_is_free ? 'Shipping is free to the countries listed at checkout.' : 'Shipping is '.$usd($this->settings->shipping_amount).' per order.',
+            $this->dispatch() === null ? null : $this->dispatch().'.',
+            $this->refunds(),
+        ])->filter()->implode(' ');
+    }
+
     public function weightPrice(): string
     {
         return self::money($this->settings->weight_base_price).' for the first '.self::kg($this->settings->weight_base_kg).', then '.self::money($this->settings->weight_additional_price_per_kg).' per kg';

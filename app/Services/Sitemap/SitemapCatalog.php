@@ -208,7 +208,7 @@ class SitemapCatalog
         $resolved = [
             '/natural-stones-of-india' => $categories,
             '/aboutus' => null,
-            '/project-gallery' => $this->stamp(Project::query()->max('updated_at')),
+            '/project-gallery' => $this->stamp(Project::query()->published()->max('updated_at')),
             '/faq' => $this->stamp(Faq::query()->max('updated_at')),
             '/blog' => $posts,
             '/sitemap' => $content,
@@ -383,6 +383,7 @@ class SitemapCatalog
 
         $loc = SitemapUrl::page('/project-gallery');
         Project::query()
+            ->published()
             ->select(['id', 'image', 'lightbox', 'width', 'height', 'updated_at'])
             ->chunkById(100, function ($projects) use ($loc, &$pages, &$exclusions): void {
                 foreach ($projects as $project) {

@@ -67,7 +67,7 @@ class JournalSetting extends Model
             'shop_button' => 'Shop all stones',
             'maker_eyebrow' => 'About us',
             'maker_heading' => 'The company behind the stone',
-            'maker_body' => (string) config('company.summary'),
+            'maker_body' => (string) CompanySetting::current()->summary,
             'maker_label' => 'About Royal Indian Stones',
             'maker_image_alt' => 'Sample slabs of Indian granite, marble, and sandstone on a showroom wall',
             'closer_kicker' => 'A Closer Look',

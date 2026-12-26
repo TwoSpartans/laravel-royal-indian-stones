@@ -1,15 +1,19 @@
+@php($company = \App\Models\CompanySetting::current())
 <footer id="footer">
   <div class="footer-top">
     <div class="container">
       <div class="row">
         <div class="col-lg-5 col-md-6 footer-contact">
           <h4>ROYAL INDIAN EXPORTS</h4>
-          <p class="footer-brand">{{ config('company.brand_statement') }}</p>
+          <p class="footer-brand">{{ $company->brand_statement }}</p>
+          @if($company->publishedRegistrations() !== [])
+            <p class="footer-registrations">Registered Indian exporter: @foreach($company->publishedRegistrations() as $registration)<span>{{ $registration['short'] }} {{ $registration['number'] }}</span>@if(! $loop->last) · @endif @endforeach</p>
+          @endif
           <p>
             Rajpurohit Bhawan <br>
             Plot-17, Golf Course Road, Air Force<br>
             Jodhpur-342011, Rajasthan, India <br><br>
-            <strong>Phone:</strong> <a href="tel:+918769873114" data-track="phone_click">+91 876 987 3114</a><br>
+            <strong>Phone:</strong> <a href="tel:{{ $company->phoneNumber() }}" data-track="phone_click">{{ $company->phone }}</a><br>
             <strong>Email:</strong> <a href="mailto:info@royalindianstones.com" rel="nofollow" class="footer-email">info@royalindianstones.com</a><br>
             <strong>Email:</strong> <a href="mailto:royalindianstones@gmail.com" rel="nofollow" class="footer-email">royalindianstones@gmail.com</a>
           </p>
@@ -35,7 +39,7 @@
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/general-instruction') }}">General Instruction</a></li>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/packaging-type') }}">Packaging Type</a></li>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/quality-control') }}">Quality Control</a></li>
-            <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/project-gallery') }}">Project Gallery</a></li>
+            <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/project-gallery') }}">Applications</a></li>
           </ul>
         </div>
         <div class="col-lg-3 col-md-6 footer-newsletter">

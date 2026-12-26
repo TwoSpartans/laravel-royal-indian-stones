@@ -9,10 +9,34 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 
-#[Fillable(['category_id', 'name', 'slug', 'color', 'finishes', 'applications', 'summary', 'detail', 'application', 'meta_title', 'meta_description', 'is_published'])]
+#[Fillable(['category_id', 'name', 'slug', 'color', 'finishes', 'applications', 'summary', 'detail', 'application', 'meta_title', 'meta_description', 'is_published', 'thickness', 'density', 'water_absorption', 'compressive_strength', 'slip_result', 'test_standard', 'test_date', 'data_sheet'])]
 class Product extends Model
 {
+    /**
+     * Results from a laboratory report.
+     *
+     * @var array<string, string>
+     */
+    public const TEST_RESULTS = [
+        'density' => 'Density',
+        'water_absorption' => 'Water absorption',
+        'compressive_strength' => 'Compressive strength',
+        'slip_result' => 'Slip result',
+    ];
+
+    /**
+     * Specification labels that have a field of their own, so nobody types the same detail twice.
+     */
+    public const OWN_FIELD_LABELS = ['finish', 'finishes', 'thickness', 'density', 'water absorption', 'compressive strength', 'slip result', 'test standard', 'test date'];
+
+    /**
+     * Specification labels the stone page leaves out, because the website shows one set of trade terms.
+     */
+    private const TRADE_TERM_LABELS = ['packaging', 'lead time', 'minimum order'];
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -80,11 +104,69 @@ class Product extends Model
     }
 
     /**
+     * The colour and every finish, as one line on a stone card.
+     */
+    public function cardDetail(): string
+    {
+        return collect([$this->color, implode(', ', $this->finishes ?? [])])->filter()->implode(' · ');
+    }
+
+    /**
+     * The specification rows of the stone page. The finishes always come from the finish list, and a technical detail without a value is left out.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public function specificationRows(): array
+    {
+        $rows = $this->specs
+            ->reject(fn (ProductSpec $spec): bool => in_array(mb_strtolower(trim($spec->label)), [...self::OWN_FIELD_LABELS, ...self::TRADE_TERM_LABELS], true))
+            ->map(fn (ProductSpec $spec): array => [
+                'label' => strcasecmp(trim($spec->label), 'color') === 0 ? 'Colour' : $spec->label,
+                'value' => $spec->value,
+            ])
+            ->values()
+            ->all();
+
+        $finishes = $this->finishes ?? [];
+        if ($finishes !== []) {
+            $colour = array_search('Colour', array_column($rows, 'label'), true);
+            array_splice($rows, $colour === false ? 0 : $colour + 1, 0, [[
+                'label' => Str::plural('Finish', count($finishes)),
+                'value' => implode(', ', $finishes),
+            ]]);
+        }
+
+        return [...$rows, ...$this->technicalRows()];
+    }
+
+    /**
+     * The test standard and date only mean something beside a result.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    private function technicalRows(): array
+    {
+        $details = ['Thickness' => $this->thickness];
+        $results = collect(self::TEST_RESULTS)->mapWithKeys(fn (string $label, string $field): array => [$label => $this->{$field}])->filter(filled(...));
+        if ($results->isNotEmpty()) {
+            $details += [...$results->all(), 'Test standard' => $this->test_standard, 'Test date' => $this->test_date?->format('j F Y')];
+        }
+
+        return collect($details)->filter(filled(...))
+            ->map(fn (string $value, string $label): array => ['label' => $label, 'value' => $value])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The text of the stone page. {finishes} shows the finish list.
+     *
      * @return list<string>
      */
     public function paragraphs(?string $text): array
     {
-        $parts = preg_split("/\n{2,}/", trim((string) $text)) ?: [];
+        $text = str_replace('{finishes}', Arr::join($this->finishes ?? [], ', ', ' and '), (string) $text);
+        $parts = preg_split("/\n{2,}/", trim($text)) ?: [];
 
         return array_values(array_filter(array_map(fn ($part) => trim($part), $parts), fn ($part) => $part !== ''));
     }
@@ -95,6 +177,7 @@ class Product extends Model
             'finishes' => 'array',
             'applications' => 'array',
             'is_published' => 'boolean',
+            'test_date' => 'date',
         ];
     }
 

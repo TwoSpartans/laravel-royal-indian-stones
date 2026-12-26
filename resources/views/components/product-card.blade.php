@@ -16,6 +16,6 @@
       <h3>{{ $product->name }}</h3>
       <span class="text-link">View stone →</span>
     </div>
-    <p class="catalogue-card-detail">{{ collect([$product->color])->merge(array_slice($product->finishes ?? [], 0, 2))->filter()->implode(' · ') }}</p>
+    <p class="catalogue-card-detail">{{ $product->cardDetail() }}</p>
   </div>
 </a>

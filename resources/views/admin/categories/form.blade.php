@@ -1,5 +1,6 @@
 @php
   $isEdit = $category->exists;
+  $questionRows = [...(session()->hasOldInput() ? array_values((array) old('questions', [])) : ($category->questions ?? [])), [], []];
 @endphp
 <x-admin.layout :title="$isEdit ? $category->name : 'Add category'" description="The name, words and cover photo of one material page." :breadcrumbs="['Categories' => route('admin.categories.index')]">
   @if($isEdit)
@@ -21,8 +22,18 @@
           </div>
         </x-admin.section>
         <x-admin.section title="Words on the page">
-          <x-admin.input label="Introduction" name="introduction" id="introduction" :value="$category->introduction" rows="6" maxlength="5000" help="Shown at the top of the material page." />
+          <x-admin.input label="Heading" name="heading" id="heading" :value="$category->heading" maxlength="120" autocomplete="off" help="The large heading of the page. The name is shown while this is empty." />
+          <x-admin.input label="Introduction" name="introduction" id="introduction" :value="$category->introduction" rows="8" maxlength="5000" help="Shown at the top of the material page. A blank line starts a new paragraph. Write {stone_count} for the number of stones." />
           <x-admin.input label="Short description" name="description" id="description" :value="$category->description" rows="3" maxlength="2000" help="Used in search results, and on the page when there is no introduction." />
+        </x-admin.section>
+        <x-admin.section title="Below the stones">
+          <x-admin.check label="Show a table that compares the stones" name="show_comparison" :checked="(bool) $category->show_comparison" help="The table is made from the details saved on each stone." />
+        </x-admin.section>
+        <x-admin.section title="Questions from buyers" text="Trade terms can be written as {minimum_order}, {container_quantity}, {time_to_port}, {port}, {inspection} or {samples}, so they follow the settings. Save to get more empty rows.">
+          @foreach($questionRows as $index => $entry)
+            <x-admin.input :label="'Question '.($index + 1)" :name="'questions['.$index.'][question]'" :value="$entry['question'] ?? ''" maxlength="255" autocomplete="off" />
+            <x-admin.input :label="'Answer '.($index + 1)" :name="'questions['.$index.'][answer]'" :value="$entry['answer'] ?? ''" rows="3" maxlength="2000" />
+          @endforeach
         </x-admin.section>
       </div>
       <div class="ap-stack ap-aside">

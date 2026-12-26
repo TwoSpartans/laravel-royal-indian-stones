@@ -48,8 +48,8 @@
           <div class="e-material-grid">
             @foreach($categories as $category)
               @php
-                $summary = $category->catalogueSummary();
                 $count = (int) $category->published_products_count;
+                $summary = $category->catalogueSummary($count);
               @endphp
               <article class="e-material">
                 @if($category->image)

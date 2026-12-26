@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\EnquiryAttachment;
 use App\Support\FormResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,6 +10,17 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class StoreEnquiryRequest extends FormRequest
 {
+    private const SINGLE_LINE_FIELDS = [
+        'company_name' => 'company',
+        'phone' => 'phone',
+        'product' => 'product',
+        'quantity' => 'quantity',
+        'dimensions' => 'dimensions',
+        'finish' => 'finish',
+        'destination' => 'destination',
+        'project' => 'project',
+    ];
+
     public function authorize(): bool
     {
         return true;
@@ -17,7 +29,7 @@ class StoreEnquiryRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $trimmed = [];
-        foreach (['name', 'email', 'subject', 'message', 'product', 'quantity', 'dimensions', 'finish', 'destination', 'website'] as $key) {
+        foreach (['name', 'email', 'message', 'target_date', 'website', ...array_keys(self::SINGLE_LINE_FIELDS)] as $key) {
             $value = $this->input($key);
             if (is_string($value)) {
                 $trimmed[$key] = trim($value);
@@ -34,13 +46,17 @@ class StoreEnquiryRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'max:254'],
-            'subject' => ['required', 'string', 'max:200'],
+            'company_name' => ['nullable', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:40', 'regex:/(?:\d\D*){6}/'],
             'message' => ['required', 'string', 'min:10', 'max:8000'],
             'product' => ['nullable', 'string', 'max:180'],
+            'project' => ['nullable', 'string', 'max:180'],
             'quantity' => ['nullable', 'string', 'max:100'],
             'dimensions' => ['nullable', 'string', 'max:120'],
             'finish' => ['nullable', 'string', 'max:120'],
             'destination' => ['nullable', 'string', 'max:100'],
+            'target_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:yesterday'],
+            ...EnquiryAttachment::rules(),
             'website' => ['prohibited'],
         ];
     }
@@ -55,8 +71,9 @@ class StoreEnquiryRequest extends FormRequest
             'name.max' => 'Please check the name field.',
             'email.required' => 'Please check the email field.',
             'email.max' => 'Please check the email field.',
-            'subject.required' => 'Please check the subject field.',
-            'subject.max' => 'Please check the subject field.',
+            'company_name.max' => 'Please check the company field.',
+            'phone.max' => 'Please check the phone field.',
+            'phone.regex' => 'Please enter a full phone or WhatsApp number with the country code.',
             'message.required' => 'Please check the message field.',
             'message.min' => 'Please describe your requirements in at least 10 characters.',
             'message.max' => 'Please check the message field.',
@@ -65,6 +82,9 @@ class StoreEnquiryRequest extends FormRequest
             'dimensions.max' => 'Please check the dimensions field.',
             'finish.max' => 'Please check the finish field.',
             'destination.max' => 'Please check the destination field.',
+            'target_date.date_format' => 'Please choose a valid date.',
+            'target_date.after_or_equal' => 'Please choose a date from today onwards.',
+            ...EnquiryAttachment::messages(),
             'website.prohibited' => 'Please leave the website field empty.',
         ];
     }
@@ -72,18 +92,36 @@ class StoreEnquiryRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            $name = (string) $this->input('name');
-            $email = (string) $this->input('email');
-            $subject = (string) $this->input('subject');
-            if ($name !== '' && $email !== '' && $subject !== '' && (preg_match('/[\r\n\0]/', $email.$subject.$name) || ! filter_var($email, FILTER_VALIDATE_EMAIL))) {
-                $validator->errors()->add('email', 'Please enter a valid email address and a single-line subject.');
+            $name = $this->input('name');
+            $email = $this->input('email');
+            if (is_string($name) && preg_match('/[\r\n\0]/', $name)) {
+                $validator->errors()->add('name', 'Please use a single line for the name field.');
             }
-            foreach (['product', 'quantity', 'dimensions', 'finish', 'destination'] as $key) {
-                if (preg_match('/[\r\n\0]/', (string) $this->input($key))) {
-                    $validator->errors()->add($key, 'Please use a single line for the '.$key.' field.');
+            if (is_string($email) && $email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $validator->errors()->add('email', 'Please enter a valid email address.');
+            }
+            foreach (self::SINGLE_LINE_FIELDS as $key => $label) {
+                $value = $this->input($key);
+                if (is_string($value) && preg_match('/[\r\n\0]/', $value)) {
+                    $validator->errors()->add($key, 'Please use a single line for the '.$label.' field.');
                 }
             }
         });
+    }
+
+    /**
+     * The subject of the office email, made from what the buyer asks about.
+     */
+    public function subjectLine(): string
+    {
+        $project = (string) $this->validated('project');
+        $product = (string) $this->validated('product');
+
+        return match (true) {
+            $product !== '' => 'Quotation: '.$product,
+            $project !== '' => 'Project enquiry: '.$project,
+            default => 'Natural stone quotation',
+        };
     }
 
     protected function failedValidation(Validator $validator): void

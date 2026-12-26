@@ -4,12 +4,16 @@
 <main id="main" class="catalogue-page">
   <section class="catalogue-intro">
     <div class="container">
-      <h1>{{ $category->name }}</h1>
-      @if($category->introduction)
-        <p>{{ $category->introduction }}</p>
-      @elseif($category->description)
-        <p>{{ $category->description }}</p>
-      @endif
+      <h1>{{ $category->heading ?: $category->name }}</h1>
+      @forelse($introduction as $paragraph)
+        <p>{{ $paragraph }}</p>
+      @empty
+        @if($category->description)
+          <p>{{ $category->description }}</p>
+        @endif
+      @endforelse
+      <p class="category-quote"><a class="ris-button" href="{{ route('contact', ['category' => $category->slug]) }}" data-track="quote_click">{{ $category->quoteLabel() }}</a></p>
+      <x-minimum-order />
       <p><a class="text-link" href="{{ url('/products') }}?material={{ urlencode($category->name) }}">Filter this material in search →</a></p>
     </div>
   </section>
@@ -24,7 +28,7 @@
       @endif
       <p id="product_count">{{ $listing['count'] }} {{ $listing['count'] === 1 ? 'product' : 'products' }}</p>
       @if($listing['count'] === 0)
-        <div class="empty-state"><h2>No products in this category yet</h2><p><a href="{{ route('contact') }}">Ask our team</a> about {{ $category->name }}.</p></div>
+        <div class="empty-state"><h2>No products in this category yet</h2><p><a href="{{ route('contact', ['category' => $category->slug]) }}">Ask our team</a> about {{ $category->name }}.</p></div>
       @else
         @foreach($listing['groups'] as $group)
           @if(!$loop->first)
@@ -46,13 +50,58 @@
                       <h2>{{ $product->name }}</h2>
                       <span class="text-link">View stone →</span>
                     </div>
-                    <p class="catalogue-card-detail">{{ collect([$product->color])->merge(array_slice($product->finishes ?? [], 0, 2))->filter()->implode(' · ') }}</p>
+                    <p class="catalogue-card-detail">{{ $product->cardDetail() }}</p>
                   </div>
                 </a>
               @endforeach
             </div>
           </div>
         @endforeach
+        @if($comparison)
+          <section class="stone-comparison" aria-labelledby="comparison-title">
+            <h2 id="comparison-title">Compare the stones</h2>
+            @if($comparison['shared'] !== [])
+              <dl class="stone-comparison-shared">
+                @foreach($comparison['shared'] as $label => $value)
+                  <div><dt>{{ $label }}, all stones</dt><dd>{{ $value }}</dd></div>
+                @endforeach
+              </dl>
+            @endif
+            <div class="stone-comparison-scroll" role="region" aria-labelledby="comparison-title" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Stone</th>
+                    @foreach($comparison['columns'] as $column)<th scope="col">{{ $column }}</th>@endforeach
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach($comparison['rows'] as $row)
+                    <tr>
+                      <th scope="row"><a href="{{ url('/'.$row['slug']) }}">{{ $row['name'] }}</a></th>
+                      @foreach($comparison['columns'] as $column)<td>{{ $row['values'][$column] ?? 'Ask us' }}</td>@endforeach
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            </div>
+          </section>
+        @endif
+        @if($category->questions)
+          <section class="category-questions" aria-labelledby="category-questions-title">
+            <h2 id="category-questions-title">Questions from buyers</h2>
+            @foreach($category->answeredQuestions() as $entry)
+              <h3>{{ $entry['question'] }}</h3>
+              <p>{{ $entry['answer'] }}</p>
+            @endforeach
+          </section>
+        @endif
+        <section class="category-close" aria-labelledby="category-close-title">
+          <h2 id="category-close-title">Found the right stone?</h2>
+          <p>Send us the size, finish, quantity and destination. We will reply with a price.</p>
+          <a class="ris-button" href="{{ route('contact', ['category' => $category->slug]) }}" data-track="quote_click">{{ $category->quoteLabel() }}</a>
+          <x-minimum-order />
+        </section>
       @endif
     </div>
   </section>

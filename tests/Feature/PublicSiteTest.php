@@ -77,7 +77,7 @@ class PublicSiteTest extends TestCase
             ->assertSee('class="product-thumbs"', false)
             ->assertDontSee('Relevant Products');
         $this->get('/sandstone-jodhpur-pink.html')->assertRedirect('/sandstone-jodhpur-pink');
-        $this->get('/contact?product=sandstone-jodhpur-pink')->assertOk()->assertSee('Quotation: Jodhpur Pink Sandstone');
+        $this->get('/contact?product=sandstone-jodhpur-pink')->assertOk()->assertSee('value="Jodhpur Pink Sandstone"', false);
         $this->get('/aboutus')->assertOk()->assertDontSee('Who we are')->assertDontSee('A Jodhpur stone house for buildings and landscapes.');
     }
 
@@ -176,7 +176,7 @@ class PublicSiteTest extends TestCase
             ->assertOk()
             ->assertJson([
                 'ok' => true,
-                'message' => 'Your enquiry has been received. Thank you for sharing your requirements.',
+                'message' => 'Thank you. We have received your enquiry. Your reference is '.Enquiry::query()->sole()->reference.'. We will reply to asha@example.com. We usually reply in 1-2 working days.',
             ]);
 
         $this->assertDatabaseHas('enquiries', [

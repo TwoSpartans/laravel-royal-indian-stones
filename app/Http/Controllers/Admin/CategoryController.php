@@ -11,6 +11,7 @@ use App\Support\ServedUpload;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -116,10 +117,18 @@ class CategoryController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'slug' => ['required', 'string', 'max:200', 'regex:/^[A-Za-z0-9_-]+$/', Rule::unique('categories', 'slug')->ignore($category->id)],
             'description' => ['nullable', 'string', 'max:2000'],
+            'heading' => ['nullable', 'string', 'max:120'],
             'introduction' => ['nullable', 'string', 'max:5000'],
+            'show_comparison' => ['nullable', 'boolean'],
+            'questions' => ['nullable', 'array', 'max:20'],
+            'questions.*.question' => ['nullable', 'required_with:questions.*.answer', 'string', 'max:255'],
+            'questions.*.answer' => ['nullable', 'required_with:questions.*.question', 'string', 'max:2000'],
             'position' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'cover' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_cover' => ['nullable', 'boolean'],
+        ], [
+            'questions.*.question.required_with' => 'Write the question, or empty the answer.',
+            'questions.*.answer.required_with' => 'Write the answer, or empty the question.',
         ]);
 
         $previousCover = $category->image;
@@ -130,7 +139,10 @@ class CategoryController extends Controller
                 'name' => $data['name'],
                 'slug' => $data['slug'],
                 'description' => $this->nullableText($data['description'] ?? null),
+                'heading' => $this->nullableText($data['heading'] ?? null),
                 'introduction' => $this->nullableText($data['introduction'] ?? null),
+                'show_comparison' => $request->boolean('show_comparison'),
+                'questions' => collect($data['questions'] ?? [])->filter(fn (array $entry): bool => filled($entry['question'] ?? null))->map(fn (array $entry): array => Arr::only($entry, ['question', 'answer']))->values()->all() ?: null,
                 'position' => $position !== null ? (int) $position : ($category->exists ? (int) $category->position : $this->nextPosition()),
             ]);
             $category->save();

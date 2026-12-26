@@ -25,9 +25,7 @@
         $product->paragraphs($product->application),
     );
     $imageCount = $product->images->count();
-    $visibleSpecs = $product->specs->reject(
-        fn (\App\Models\ProductSpec $spec): bool => in_array(mb_strtolower(trim($spec->label)), ['packaging', 'lead time', 'minimum order', 'thickness'], true),
-    );
+    $specifications = $product->specificationRows();
 @endphp
 
 @section('content')
@@ -100,21 +98,25 @@
         @endif
         <div class="product-actions">
           <button type="button" class="ris-button product-quote" data-open-inquiry data-product="{{ $product->slug }}" data-track="quote_click">Request Bulk &amp; Export Quote</button>
+          <x-minimum-order />
           @if($sampleOffered ?? false)
             <a class="ris-button ris-button-secondary product-sample" href="{{ route('samples.index', ['q' => $product->name]) }}" data-rs-open="{{ $product->slug }}" data-product="{{ $product->slug }}" data-track="sample_click">Order a Sample</a>
           @endif
         </div>
         <p class="product-order-note">Natural stone varies in shade and texture. Confirm the finish, dimensions and quantity with our team. <a href="{{ route('contact', ['product' => $product->slug]) }}">Prefer the full contact form?</a></p>
-        @if($visibleSpecs->isNotEmpty())
+        @if($specifications !== [])
           <p class="eyebrow product-specs-label">Specifications</p>
           <dl class="product-specs">
-            @foreach($visibleSpecs as $spec)
+            @foreach($specifications as $specification)
               <div>
-                <dt>{{ $spec->label }}</dt>
-                <dd>{{ $spec->value }}</dd>
+                <dt>{{ $specification['label'] }}</dt>
+                <dd>{{ $specification['value'] }}</dd>
               </div>
             @endforeach
           </dl>
+        @endif
+        @if($product->data_sheet)
+          <p class="product-data-sheet"><a class="text-link" href="{{ asset($product->data_sheet) }}" target="_blank" rel="noopener">Technical data sheet (PDF)<span class="visually-hidden">, opens in a new tab</span></a></p>
         @endif
       </div>
     </div>
@@ -164,10 +166,7 @@
         <div class="related-slider swiper" aria-label="Other stones to consider">
           <div class="swiper-wrapper">
             @foreach($related as $item)
-              @php
-                $relatedImage = $item->images->first();
-                $relatedDetail = collect([$item->color, ...($item->finishes ?? [])])->filter()->take(3)->implode(' · ');
-              @endphp
+              @php $relatedImage = $item->images->first(); @endphp
               <div class="swiper-slide">
                 <a class="catalogue-card" href="{{ url('/'.$item->slug) }}" data-track="product_view" data-product="{{ $item->slug }}">
                   @if($relatedImage)
@@ -181,8 +180,8 @@
                       <h2>{{ $item->name }}</h2>
                       <span class="text-link">View stone →</span>
                     </div>
-                    @if($relatedDetail !== '')
-                      <p class="catalogue-card-detail">{{ $relatedDetail }}</p>
+                    @if($item->cardDetail() !== '')
+                      <p class="catalogue-card-detail">{{ $item->cardDetail() }}</p>
                     @endif
                   </div>
                 </a>
@@ -307,7 +306,7 @@
 @endpush
 
 @push('scripts')
-<script src="{{ asset('assets/js/inquiry.js') }}?v=1" defer></script>
+<script src="{{ asset('assets/js/inquiry.js') }}?v=2" defer></script>
 @if($sampleOffered ?? false)
 <script src="{{ asset('assets/js/samples.js') }}?v=10" defer></script>
 @endif

@@ -339,26 +339,47 @@
     announce(added ? 'Added ' + added + ' specification labels. Existing values were kept.' : 'Those labels are already in the list.');
   }
 
+  /* The lines of the table on the product page: the typed rows, the finishes after the colour, then the technical details. */
+  function specificationLines() {
+    var lines = specRows().map(function (row) {
+      return [row.querySelector('[data-spec-label]')?.value.trim(), row.querySelector('[data-spec-value]')?.value.trim()];
+    }).filter(function (line) { return line[0] && line[1]; });
+    var hasResult = Array.from(form.querySelectorAll('[data-test-result]')).some(function (field) { return field.value.trim(); });
+    form.querySelectorAll('[data-own-spec]').forEach(function (field) {
+      var label = field.dataset.ownSpec;
+      var value = field.value.trim();
+      if (label === 'Finishes') {
+        value = finishList().join(', ');
+        if (value) lines.splice(lines.findIndex(function (line) { return line[0] === 'Colour'; }) + 1, 0, [finishList().length === 1 ? 'Finish' : label, value]);
+        return;
+      }
+      if (!value || (field.name.indexOf('test_') === 0 && !hasResult)) return;
+      if (field.type === 'date') value = new Date(value + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      lines.push([label, value]);
+    });
+    return lines;
+  }
+
+  function specificationTable() {
+    var table = document.createElement('table');
+    specificationLines().forEach(function (cells) {
+      var line = document.createElement('tr');
+      var headingCell = document.createElement('th');
+      var valueCell = document.createElement('td');
+      headingCell.textContent = cells[0];
+      valueCell.textContent = cells[1];
+      line.append(headingCell, valueCell);
+      table.append(line);
+    });
+    return table;
+  }
+
   function renderSpecPreview() {
     var target = form.querySelector('[data-spec-preview]');
     if (!target) return;
     target.replaceChildren();
-    var table = document.createElement('table');
-    var count = 0;
-    specRows().forEach(function (row) {
-      var label = row.querySelector('[data-spec-label]')?.value.trim();
-      var value = row.querySelector('[data-spec-value]')?.value.trim();
-      if (!label || !value) return;
-      count += 1;
-      var line = document.createElement('tr');
-      var headingCell = document.createElement('th');
-      var valueCell = document.createElement('td');
-      headingCell.textContent = label;
-      valueCell.textContent = value;
-      line.append(headingCell, valueCell);
-      table.append(line);
-    });
-    if (!count) {
+    var table = specificationTable();
+    if (!table.rows.length) {
       var empty = document.createElement('p');
       empty.className = 'ap-help';
       empty.textContent = 'Complete rows appear here, in this order.';
@@ -368,8 +389,15 @@
     target.append(table);
   }
 
+  function finishList() {
+    return (form.querySelector('#finishes_text')?.value || '').split(',').map(function (finish) {
+      return finish.trim();
+    }).filter(Boolean);
+  }
+
   function paragraphs(text) {
-    return String(text || '').split(/\n{2,}/).map(function (part) {
+    var finishes = finishList().join(', ').replace(/, ([^,]*)$/, ' and $1');
+    return String(text || '').replaceAll('{finishes}', finishes).split(/\n{2,}/).map(function (part) {
       return part.trim();
     }).filter(Boolean);
   }
@@ -531,20 +559,7 @@
     basics.textContent = [colour, finishes].filter(Boolean).join(' · ');
     previewFrame.append(basics);
 
-    var table = document.createElement('table');
-    specRows().forEach(function (row) {
-      var label = row.querySelector('[data-spec-label]')?.value.trim();
-      var value = row.querySelector('[data-spec-value]')?.value.trim();
-      if (!label || !value) return;
-      var line = document.createElement('tr');
-      var headingCell = document.createElement('th');
-      var valueCell = document.createElement('td');
-      headingCell.textContent = label;
-      valueCell.textContent = value;
-      line.append(headingCell, valueCell);
-      table.append(line);
-    });
-    previewFrame.append(table);
+    previewFrame.append(specificationTable());
 
     var detailHeading = document.createElement('h3');
     detailHeading.textContent = 'Product Detail';

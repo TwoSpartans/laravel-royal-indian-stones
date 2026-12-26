@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\CompanySetting;
 use App\Models\Faq;
 use App\Models\Page;
 use App\Models\Post;
@@ -15,6 +16,7 @@ use App\Services\JournalStory;
 use App\Services\SampleConfiguration;
 use App\Support\CategoryListing;
 use App\Support\LaterPages;
+use App\Support\StoneComparison;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -86,10 +88,15 @@ class SiteController extends Controller
 
             $products = $category->products()->published()->with(['images', 'specs'])->orderBy('name')->get();
             $group = $request->query('group');
+            $listing = $listings->present($category, $products, is_string($group) ? $group : null);
 
             return view('category', [
                 'category' => $category,
-                'listing' => $listings->present($category, $products, is_string($group) ? $group : null),
+                'introduction' => $category->introductionParagraphs($products->count()),
+                'listing' => $listing,
+                'comparison' => $category->show_comparison && $listing['count'] > 1
+                    ? app(StoneComparison::class)->present(collect($listing['groups'])->flatMap(fn (array $group): Collection => $group['products']))
+                    : null,
                 'active' => $category->slug === 'stone-articles' ? 'articles' : 'products',
                 'title' => $category->name.' | Royal Indian Stones',
                 'description' => $category->searchDescription(),
@@ -126,11 +133,11 @@ class SiteController extends Controller
 
         if ($slug === 'project-gallery') {
             return view('gallery', [
-                'projects' => Project::query()->orderBy('position')->get(),
+                'projects' => Project::query()->published()->orderBy('position')->orderBy('id')->get(),
                 'active' => 'projects',
                 'bodyClass' => 'gallery-page',
-                'title' => 'Project Gallery | Royal Indian Stones',
-                'description' => 'Natural stone projects delivered by Royal Indian Stones for residences, hotels, landscaping, and building work.',
+                'title' => 'Applications | Royal Indian Stones',
+                'description' => 'See how Indian sandstone, limestone and granite look on finished walls, and ask for a sample of the same stone.',
             ]);
         }
 
@@ -151,7 +158,7 @@ class SiteController extends Controller
             return view('about', [
                 'active' => 'about',
                 'title' => 'About Us | Royal Indian Stones',
-                'description' => config('company.summary'),
+                'description' => CompanySetting::current()->summary,
                 'shareImage' => asset('assets/img/about.jpg'),
             ]);
         }
@@ -229,7 +236,7 @@ class SiteController extends Controller
             ['label' => 'Stone categories', 'url' => url('/natural-stones-of-india')],
             ['label' => 'Request a quote', 'url' => route('contact')],
             ['label' => 'About us', 'url' => url('/aboutus')],
-            ['label' => 'Project gallery', 'url' => url('/project-gallery')],
+            ['label' => 'Applications', 'url' => url('/project-gallery')],
             ['label' => 'FAQ', 'url' => url('/faq')],
             ['label' => 'Blog', 'url' => url('/blog')],
         ];

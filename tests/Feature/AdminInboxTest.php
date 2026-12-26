@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Enums\EnquiryStatus;
 use App\Mail\EnquiryReplySent;
 use App\Models\Enquiry;
+use App\Models\EnquiryAttachment;
 use App\Models\User;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -213,8 +215,10 @@ class AdminInboxTest extends TestCase
     public function test_one_folder_that_cannot_be_removed_does_not_keep_the_other_files(): void
     {
         $inquiries = [$this->inquiry('Asha'), $this->inquiry('Meera')];
+        $disk = $this->mock(Filesystem::class);
+        Storage::shouldReceive('disk')->with(EnquiryAttachment::DISK)->andReturn($disk);
         foreach ($inquiries as $index => $inquiry) {
-            Storage::shouldReceive('deleteDirectory')->once()->with(Enquiry::attachmentDirectory($inquiry->id))->andReturn($index === 1);
+            $disk->shouldReceive('deleteDirectory')->once()->with(Enquiry::attachmentDirectory($inquiry->id))->andReturn($index === 1);
         }
 
         $this->actingAs(User::factory()->create())

@@ -65,7 +65,7 @@ return [
     'resolved_pages' => [
         '/natural-stones-of-india' => 'Stone categories',
         '/aboutus' => 'About',
-        '/project-gallery' => 'Project gallery',
+        '/project-gallery' => 'Applications',
         '/faq' => 'FAQ',
         '/blog' => 'Journal',
         '/sitemap' => 'Sitemap',

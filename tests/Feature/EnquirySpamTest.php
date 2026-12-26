@@ -27,7 +27,7 @@ class EnquirySpamTest extends TestCase
 
         $this->postJson('/contact', $this->contactForm($values))
             ->assertOk()
-            ->assertJsonPath('message', 'Your enquiry has been received. Thank you for sharing your requirements.');
+            ->assertJsonPath('message', Enquiry::query()->sole()->confirmation());
 
         $this->assertSame(EnquiryStatus::Spam, Enquiry::query()->sole()->status);
         Mail::assertNothingOutgoing();
@@ -40,7 +40,7 @@ class EnquirySpamTest extends TestCase
     {
         return [
             'spam phrase in the message' => [['message' => 'We offer SEO services for your company.']],
-            'spam phrase in the subject' => [['subject' => 'Online Casino bonus for you']],
+            'spam phrase in the product' => [['product' => 'Online Casino bonus for you']],
             'link in the name' => [['name' => 'Win now https://prize.example']],
             'html link' => [['message' => 'Please look <a href="https://prize.example">here</a> today.']],
             'forum link' => [['message' => 'Please look [url=https://prize.example]here[/url] today.']],

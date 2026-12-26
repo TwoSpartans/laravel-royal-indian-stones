@@ -36,10 +36,19 @@
     const status = form.querySelector('[data-inquiry-status]');
     const button = document.querySelector('[form="bulk_inquiry_form"]');
     if (form.dataset.submitting === 'true') return;
+    const files = form.querySelector('input[type="file"]');
+    const problem = window.risFileProblem?.(files);
+    if (problem) {
+      status.classList.remove('is-success');
+      status.classList.add('is-error');
+      status.textContent = problem;
+      files.focus();
+      return;
+    }
     form.dataset.submitting = 'true';
     button.disabled = true;
     status.classList.remove('is-error', 'is-success');
-    status.textContent = 'Sending inquiry…';
+    status.textContent = 'Sending enquiry…';
     try {
       const response = await fetch(form.action, {
         method: 'POST',
@@ -47,7 +56,7 @@
         headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf }
       });
       const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.message || 'The inquiry could not be sent.');
+      if (!response.ok || !data.ok) throw new Error(data.message || 'The enquiry could not be sent.');
       status.textContent = data.message;
       status.classList.add('is-success');
       form.reset();

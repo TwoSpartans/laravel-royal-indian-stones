@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\CompanySetting;
 use App\Models\JournalSetting;
 use App\Models\Post;
 use App\Models\PostAuthor;
@@ -201,6 +202,14 @@ class JournalPageTest extends TestCase
 
         $this->assertSame(['Story 5', 'Story 4', 'Story 3'], $this->titles($response, 'edit'));
         $this->assertSame(['Story 2', 'Story 1'], $this->titles($response, 'list'));
+    }
+
+    public function test_the_company_panel_shows_the_summary_from_the_company_details(): void
+    {
+        $this->story(['title' => 'Choosing sandstone for floors']);
+        CompanySetting::current()->fill(['summary' => 'A stone yard in Jodhpur since 1990.'])->save();
+
+        $this->get('/blog')->assertOk()->assertSee('A stone yard in Jodhpur since 1990.');
     }
 
     public function test_an_empty_text_uses_the_standard_wording_and_an_optional_line_stays_empty(): void

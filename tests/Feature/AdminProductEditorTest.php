@@ -80,13 +80,13 @@ class AdminProductEditorTest extends TestCase
             'category_id' => $product->category_id,
             'is_published' => '1',
             'specs' => [
-                ['label' => 'Finish', 'value' => 'Honed'],
+                ['label' => 'Offered In', 'value' => 'Slabs'],
             ],
         ])->assertRedirect('/admin/products/'.$product->id.'/edit');
 
         $this->assertSame('Jodhpur Gold', $product->fresh()->name);
         $this->assertDatabaseMissing('product_specs', ['product_id' => $product->id, 'label' => 'Origin']);
-        $this->assertDatabaseHas('product_specs', ['product_id' => $product->id, 'label' => 'Finish', 'value' => 'Honed']);
+        $this->assertDatabaseHas('product_specs', ['product_id' => $product->id, 'label' => 'Offered In', 'value' => 'Slabs']);
     }
 
     public function test_a_duplicate_slug_is_rejected(): void
@@ -378,7 +378,7 @@ class AdminProductEditorTest extends TestCase
             'category_id' => $product->category_id,
             'is_published' => '1',
             'specs' => [
-                ['label' => 'Finish', 'value' => 'Honed'],
+                ['label' => 'Offered In', 'value' => 'Slabs'],
                 ['label' => '', 'value' => ''],
                 ['label' => 'Origin', 'value' => 'India'],
                 ['label' => 'Origin', 'value' => 'Rajasthan'],
@@ -386,7 +386,7 @@ class AdminProductEditorTest extends TestCase
         ])->assertRedirect();
 
         $labels = $product->specs()->orderBy('position')->pluck('label')->all();
-        $this->assertSame(['Finish', 'Origin', 'Origin'], $labels);
+        $this->assertSame(['Offered In', 'Origin', 'Origin'], $labels);
     }
 
     public function test_duplicating_a_stone_creates_a_hidden_copy(): void
