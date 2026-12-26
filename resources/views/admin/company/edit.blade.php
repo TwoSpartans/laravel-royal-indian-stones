@@ -17,11 +17,10 @@
       'payment_standard' => ['Payment, standard orders', 'text', null],
       'payment_custom' => ['Payment, custom orders', 'text', null],
       'port' => ['Port of shipment', 'text', null],
-      'samples' => ['Samples', 'text', 'Optional. Hidden while empty. Keep it the same as the sample shop and the FAQ.'],
       'inspection' => ['Inspection', 'text', null],
     ],
   ];
-  $optional = ['contact_hours', 'map_url', 'reply_time', 'samples'];
+  $optional = ['contact_hours', 'map_url', 'reply_time'];
 @endphp
 <x-admin.layout title="Company and trade terms" description="Contact, stone pages, stone categories, the footer and the linked FAQ answers read these details from here.">
   <form class="ap-stack" method="post" action="{{ route('admin.company.update') }}" data-unsaved>

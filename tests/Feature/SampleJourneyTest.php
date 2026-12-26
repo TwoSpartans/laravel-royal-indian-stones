@@ -226,7 +226,7 @@ class SampleJourneyTest extends TestCase
         $order = $this->place();
 
         $this->assertSame('390.00', $order->total);
-        $this->assertSame(['10 × 10 cm', '60 × 60 cm'], $order->items()->orderBy('id')->pluck('sample_dimensions')->all());
+        $this->assertSame(['15 × 15 cm', '60 × 60 cm'], $order->items()->orderBy('id')->pluck('sample_dimensions')->all());
         $this->actingAs(User::factory()->create())->get('/admin/sample-orders/'.$order->reference)
             ->assertOk()
             ->assertSee('Asha Sharma')

@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\CompanySetting;
 use App\Models\Faq;
 use App\Models\Product;
+use App\Models\SampleSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -40,7 +41,6 @@ class TradeTermsTest extends TestCase
             ->assertSee('id="trade-terms"', false)
             ->assertSee('One 20 ft container, about 27 tons')
             ->assertSee('Mundra, India. Other ports on request.')
-            ->assertDontSee('<th scope="row">Samples</th>', false)
             ->assertDontSee('<strong>Hours</strong>', false)
             ->assertDontSee('<strong>Reply time</strong>', false)
             ->assertDontSee('<strong>Map</strong>', false);
@@ -59,12 +59,10 @@ class TradeTermsTest extends TestCase
             'contact_hours' => 'Monday to Friday (IST)',
             'map_url' => 'https://maps.example.com/jodhpur',
             'reply_time' => 'within a day.',
-            'samples' => 'Ask us for a sample.',
         ]))->assertRedirect('/admin/company')->assertSessionHasNoErrors();
 
         $this->get('/contact')->assertOk()
             ->assertSee('Pipavav <India>.')
-            ->assertSee('Ask us for a sample.')
             ->assertSee('Monday to Friday (IST)')
             ->assertSee('We usually reply within a day.')
             ->assertSee('href="https://maps.example.com/jodhpur"', false)
@@ -73,6 +71,24 @@ class TradeTermsTest extends TestCase
         $this->get('/faq')->assertOk()->assertSee('<p>Pipavav &lt;India&gt;. Two containers.</p>', false);
         $this->get('/agra-red')->assertOk()->assertSee('Two containers')->assertSee(route('contact').'#trade-terms', false);
         $this->get('/sandstone')->assertOk()->assertSee('Two containers');
+    }
+
+    public function test_contact_and_faq_show_the_sample_terms_from_the_sample_shop(): void
+    {
+        $faq = Faq::query()->create(['question' => 'Do you arrange for samples ?', 'answer' => '<p>Yes. A standard sample is 10 × 10 cm and costs USD 100, with each additional sample at USD 50. Shipping is free to the countries listed at checkout. Samples are dispatched in 5–7 working days and are non-refundable.</p>', 'position' => 0]);
+        $this->artisan('content:link-faq-terms')
+            ->expectsConfirmation('Have you made a database backup, and do you want to save these 1 changes?', 'yes')
+            ->assertSuccessful();
+        $this->assertSame('<p>Yes. {samples}.</p>', $faq->refresh()->answer);
+
+        $settings = SampleSetting::current();
+        $settings->fill(['standard_sample_dimensions' => '15 × 15 cm', 'standard_first_price' => 100, 'standard_additional_price' => 50, 'shipping_is_free' => true])->save();
+        $terms = 'A standard sample is 15 × 15 cm and costs USD 100, with each additional sample at USD 50. Shipping is free to the countries listed at checkout. Dispatched in 5–7 working days. Sample orders are non-refundable.';
+        $this->get('/contact')->assertOk()->assertSee($terms);
+        $this->get('/faq')->assertOk()->assertSee('<p>Yes. '.$terms.'</p>', false);
+
+        $settings->fill(['standard_sample_dimensions' => '20 × 20 cm', 'shipping_is_free' => false, 'shipping_amount' => 35.5, 'dispatch_time' => null, 'refund_note' => null])->save();
+        $this->get('/faq')->assertOk()->assertSee('<p>Yes. A standard sample is 20 × 20 cm and costs USD 100, with each additional sample at USD 50. Shipping is USD 35.50 per order.</p>', false);
     }
 
     #[DataProvider('wrongDetails')]

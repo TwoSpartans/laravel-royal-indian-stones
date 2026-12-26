@@ -30,7 +30,6 @@ class CompanySettingController extends Controller
             'payment_standard' => ['required', 'string', 'max:255'],
             'payment_custom' => ['required', 'string', 'max:255'],
             'port' => ['required', 'string', 'max:255'],
-            'samples' => ['nullable', 'string', 'max:255'],
             'inspection' => ['required', 'string', 'max:255'],
         ], ['phone.regex' => 'Start the phone number with + and the country code, for example +91 876 987 3114.']);
 

@@ -49,6 +49,7 @@ class SampleSetting extends Model
         }
 
         return self::query()->create([
+            'standard_sample_dimensions' => '15 × 15 cm',
             'dispatch_time' => '5–7 working days',
             'refund_note' => 'Sample orders are non-refundable.',
             'variation_disclaimer' => 'Natural stone varies in shade, veining and texture. The sample represents the material, and the supplied pieces may differ slightly from the photographs.',

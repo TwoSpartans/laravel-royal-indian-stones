@@ -4,7 +4,7 @@
     <thead class="visually-hidden"><tr><th scope="col">Term</th><th scope="col">What we offer</th></tr></thead>
     <tbody>
       @foreach(\App\Models\CompanySetting::current()->tradeTerms() as $term => $value)
-        <tr><th scope="row">{{ $term }}</th><td>{{ $value }}</td></tr>
+        <tr><th scope="row">{{ $term }}</th><td>{{ $value }}@if($term === 'Samples') <a href="{{ route('samples.index') }}">Order samples</a>@endif</td></tr>
       @endforeach
     </tbody>
   </table>

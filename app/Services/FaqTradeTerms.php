@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\Faq;
 
 /**
- * Replaces trade terms typed into FAQ answers with a link to the company settings, so each term is kept in one place.
+ * Replaces trade terms typed into FAQ answers with a link to the company and sample shop settings, so each term is kept in one place.
  *
  * @phpstan-import-type Correction from AuditTextCorrections
  */
@@ -30,6 +30,9 @@ class FaqTradeTerms extends AuditTextCorrections
         'Payment terms' => [
             'By Irrevocable L\/C at sight favouring first class bank\. The L\.C\. is to be drawn in the name of Royal Indian Exports\.' => 'Standard orders: {payment_standard}.',
             'In the case of custom\/user made products[^<>{}]*after shipment\.' => 'Custom orders: {payment_custom}.',
+        ],
+        'arrange for samples' => [
+            'A standard sample is [^<>{}]*non-refundable\.' => '{samples}.',
         ],
         'quality assurance' => [
             'Our experienced staff inspects each shipment personally\. We adhere to all quality parameters\. Also we are open to independent third party inspections from any outside agencies\.' => 'We adhere to all quality parameters. {inspection}.',

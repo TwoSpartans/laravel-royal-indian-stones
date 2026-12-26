@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SampleOffer;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -21,7 +22,6 @@ use Illuminate\Database\Eloquent\Model;
     'payment_standard',
     'payment_custom',
     'port',
-    'samples',
     'inspection',
 ])]
 class CompanySetting extends Model
@@ -39,7 +39,7 @@ class CompanySetting extends Model
     }
 
     /**
-     * Samples and the map link start empty, so their rows stay hidden until they are entered.
+     * The map link starts empty, so its row stays hidden until it is entered.
      *
      * @return array<string, string>
      */
@@ -62,22 +62,22 @@ class CompanySetting extends Model
     }
 
     /**
-     * The rows of the trade terms table. A row without a value is left out.
+     * The rows of the trade terms table. The sample terms come from the sample shop settings.
      *
      * @return array<string, string>
      */
     public function tradeTerms(): array
     {
-        return array_filter([
+        return [
             'Minimum order' => $this->minimum_order,
             'Quantity per container' => $this->container_quantity,
             'Time to port' => $this->time_to_port,
             'Payment, standard orders' => $this->payment_standard,
             'Payment, custom orders' => $this->payment_custom,
             'Port of shipment' => $this->port,
-            'Samples' => $this->samples,
+            'Samples' => (new SampleOffer(SampleSetting::current()))->summary(),
             'Inspection' => $this->inspection,
-        ], filled(...));
+        ];
     }
 
     /**

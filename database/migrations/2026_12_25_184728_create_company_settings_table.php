@@ -22,7 +22,6 @@ return new class extends Migration
             $table->string('payment_standard');
             $table->string('payment_custom');
             $table->string('port');
-            $table->string('samples')->nullable();
             $table->string('inspection');
             $table->timestamps();
         });
