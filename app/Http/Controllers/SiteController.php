@@ -132,11 +132,11 @@ class SiteController extends Controller
 
         if ($slug === 'project-gallery') {
             return view('gallery', [
-                'projects' => Project::query()->orderBy('position')->get(),
+                'projects' => Project::query()->published()->orderBy('position')->orderBy('id')->get(),
                 'active' => 'projects',
                 'bodyClass' => 'gallery-page',
-                'title' => 'Project Gallery | Royal Indian Stones',
-                'description' => 'Natural stone projects delivered by Royal Indian Stones for residences, hotels, landscaping, and building work.',
+                'title' => 'Applications | Royal Indian Stones',
+                'description' => 'See how Indian sandstone, limestone and granite look on finished walls, and ask for a sample of the same stone.',
             ]);
         }
 
@@ -243,7 +243,7 @@ class SiteController extends Controller
             ['label' => 'Stone categories', 'url' => url('/natural-stones-of-india')],
             ['label' => 'Request a quote', 'url' => route('contact')],
             ['label' => 'About us', 'url' => url('/aboutus')],
-            ['label' => 'Project gallery', 'url' => url('/project-gallery')],
+            ['label' => 'Applications', 'url' => url('/project-gallery')],
             ['label' => 'FAQ', 'url' => url('/faq')],
             ['label' => 'Blog', 'url' => url('/blog')],
         ];

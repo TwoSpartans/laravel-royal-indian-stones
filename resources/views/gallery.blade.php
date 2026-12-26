@@ -5,17 +5,17 @@
   <section id="breadcrumbs" class="breadcrumbs">
     <div class="container">
       <div class="d-flex justify-content-between align-items-center">
-        <h2>Project Gallery</h2>
+        <h2>Applications</h2>
         <ol>
           <li><a href="{{ url('/') }}">Home</a></li>
-          <li>Project Gallery</li>
+          <li>Applications</li>
         </ol>
       </div>
     </div>
   </section>
   <div class="section-title">
-    <h1>Project Gallery</h1>
-    <p>Royal Indian Exports has successfully delivered a number of projects on time across different countries over the last two decades. Our projects include exclusive residences, hotels, resorts, landscaping elements, building renovation, and unique stone crafts.</p>
+    <h1>Where our stones are used</h1>
+    <p>See how Indian sandstone, limestone and granite look on finished walls. Each photo names the stone, so you can ask for a sample of the same one.</p>
   </div>
   <section id="portfolio" class="portfolio">
     <div class="container">
@@ -28,11 +28,19 @@
             <div class="portfolio-info">
               <h4>{{ $project->title }}</h4>
               <a href="{{ asset($project->lightbox ?: $project->image) }}" data-gallery="portfolioGallery" class="portfolio-lightbox preview-link" title="{{ $project->title }}"><i class="bx bx-plus"></i></a>
-              <a class="details-link" href="{{ route('contact', ['project' => $project->title]) }}" data-track="quote_click" aria-label="Discuss {{ $project->title }}"><i class="bx bx-link"></i></a>
+              <a class="details-link" href="{{ route('contact', ['project' => $project->title]) }}" data-track="quote_click" aria-label="Ask about {{ $project->title }}"><i class="bx bx-link"></i></a>
             </div>
-            @if($project->caption)
-              <p class="project-caption">{{ $project->caption }} <a href="{{ route('contact', ['project' => $project->title]) }}" data-track="quote_click">Discuss a similar project →</a></p>
-            @endif
+            <div class="project-caption">
+              @if($project->caption)<p>{{ $project->caption }}</p>@endif
+              @if($project->clientDetails() !== [])
+                <dl>
+                  @foreach($project->clientDetails() as $label => $detail)
+                    <div><dt>{{ $label }}</dt><dd>{{ $detail }}</dd></div>
+                  @endforeach
+                </dl>
+              @endif
+              <a href="{{ route('contact', ['project' => $project->title]) }}" data-track="quote_click">Ask about this stone →</a>
+            </div>
           </div>
         @endforeach
       </div>

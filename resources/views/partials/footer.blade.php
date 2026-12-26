@@ -39,7 +39,7 @@
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/general-instruction') }}">General Instruction</a></li>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/packaging-type') }}">Packaging Type</a></li>
             <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/quality-control') }}">Quality Control</a></li>
-            <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/project-gallery') }}">Project Gallery</a></li>
+            <li><i class="bx bx-chevron-right" aria-hidden="true"></i> <a href="{{ url('/project-gallery') }}">Applications</a></li>
           </ul>
         </div>
         <div class="col-lg-3 col-md-6 footer-newsletter">

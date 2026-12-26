@@ -99,6 +99,7 @@ final class ServedUpload
             'storage/catalogue/',
             'storage/home/',
             'storage/products/',
+            'storage/projects/',
             'storage/journal/',
             'storage/sample-images/',
             'assets/img/home/',

@@ -37,7 +37,7 @@
           </div>
         @elseif($project !== '')
           <div class="selected-product">
-            <span>Enquiring about a project like</span>
+            <span>Enquiring about the stone in this photo</span>
             <strong>{{ $project }}</strong>
           </div>
           <input type="hidden" name="project" value="{{ $project }}">

@@ -40,6 +40,7 @@ class AdminNavigation
             ['title' => 'Website', 'items' => [
                 ['label' => 'Company and trade terms', 'route' => 'admin.company.edit', 'icon' => 'building', 'active' => ['admin.company.*']],
                 ['label' => 'Home page', 'route' => 'admin.home.edit', 'icon' => 'house', 'active' => ['admin.home.*']],
+                ['label' => 'Applications and projects', 'route' => 'admin.projects.index', 'icon' => 'images', 'active' => ['admin.projects.*']],
                 ['label' => 'Journal page', 'route' => 'admin.journal.edit', 'icon' => 'newspaper', 'active' => ['admin.journal.*']],
             ]],
             ['title' => 'Blog', 'items' => [

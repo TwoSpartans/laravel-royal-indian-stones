@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\OutreachTopicController;
 use App\Http\Controllers\Admin\PostCategoryController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\ProjectController as AdminProjectController;
 use App\Http\Controllers\Admin\SampleGradeController;
 use App\Http\Controllers\Admin\SampleOrderController as AdminSampleOrderController;
 use App\Http\Controllers\Admin\SampleProductConfigController;
@@ -121,6 +122,13 @@ Route::middleware([NoindexAdminResponses::class, 'auth', 'site.admin'])->prefix(
     Route::put('/journal', [JournalSettingController::class, 'update'])->name('journal.update');
     Route::get('/home', [HomePageController::class, 'edit'])->name('home.edit');
     Route::put('/home/{section}', [HomePageController::class, 'update'])->where('section', 'hero|supplier|explore|stones|journal|enquiry')->name('home.update');
+    Route::get('/projects', [AdminProjectController::class, 'index'])->name('projects.index');
+    Route::get('/projects/create', [AdminProjectController::class, 'create'])->name('projects.create');
+    Route::post('/projects/reorder', [AdminProjectController::class, 'reorder'])->name('projects.reorder');
+    Route::post('/projects', [AdminProjectController::class, 'store'])->name('projects.store');
+    Route::get('/projects/{project}/edit', [AdminProjectController::class, 'edit'])->name('projects.edit');
+    Route::put('/projects/{project}', [AdminProjectController::class, 'update'])->name('projects.update');
+    Route::delete('/projects/{project}', [AdminProjectController::class, 'destroy'])->name('projects.destroy');
     Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
     Route::get('/categories/create', [AdminCategoryController::class, 'create'])->name('categories.create');
     Route::post('/categories/reorder', [AdminCategoryController::class, 'reorder'])->name('categories.reorder');
@@ -212,6 +220,8 @@ Route::post('/{slug}/comments', [CommentController::class, 'store'])->middleware
 Route::redirect('/index.html', '/', 301);
 Route::redirect('/index', '/', 301);
 Route::redirect('/about', '/aboutus', 301);
+Route::redirect('/assets/img/projects/jaisalmer-yellow-limestone-installation-in-iran-scahool-project.jpg', '/assets/img/projects/jaisalmer-yellow-limestone-exterior-wall-cladding.jpg', 301);
+Route::redirect('/assets/img/projects/jaisalmer-yellow-indian-limestone-wall-cladding-cut-to-size-slabs-tiles-installation-school-project-exporter-supplier-manufacturer-stockist.jpg', '/assets/img/projects/jaisalmer-yellow-limestone-exterior-wall-cladding-small.jpg', 301);
 Route::redirect(
     '/blog-the-tranquil-beauty-and-creative-applications of-natural-pebbles-240204',
     '/blog-the-tranquil-beauty-and-creative-applications-of-natural-pebbles-240204',

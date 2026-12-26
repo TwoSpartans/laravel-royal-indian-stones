@@ -79,7 +79,7 @@ class ContentAndAdminTest extends TestCase
             ->assertDontSee('Tell us the stone, the size, and the destination.');
         $this->get('/aboutus.html')->assertRedirect('/aboutus');
         $this->get('/packaging-type-tiles')->assertOk()->assertSee('wooden crates');
-        $this->get('/project-gallery')->assertOk()->assertSee('Discuss a similar project');
+        $this->get('/project-gallery')->assertOk()->assertSee('Where our stones are used')->assertSee('Ask about this stone')->assertDontSee('successfully delivered');
         $this->get('/contact?project=Wall%20Decoration%20Project')->assertOk()->assertSee('name="project" value="Wall Decoration Project"', false);
         $this->get('/faq')->assertOk()->assertSee('How to Order ?');
         $this->get('/blog')->assertOk()->assertSee('Indian Black Basalt');
