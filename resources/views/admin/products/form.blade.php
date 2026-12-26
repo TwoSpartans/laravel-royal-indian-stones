@@ -16,7 +16,8 @@
   $sections = ['basics' => 'Basics', 'photos' => 'Photos', 'specifications' => 'Specifications', 'story' => 'Story', 'search' => 'Search'];
   $errorTabs = [
       'photos' => 'photos', 'existing_images' => 'photos', 'remove_images' => 'photos', 'photo_alts' => 'photos',
-      'specs' => 'specifications',
+      'specs' => 'specifications', 'thickness' => 'specifications', 'density' => 'specifications', 'water_absorption' => 'specifications',
+      'compressive_strength' => 'specifications', 'slip_result' => 'specifications', 'test_standard' => 'specifications', 'test_date' => 'specifications', 'data_sheet_file' => 'specifications',
       'summary' => 'story', 'detail' => 'story', 'application' => 'story',
       'meta_title' => 'search', 'meta_description' => 'search',
   ];
@@ -104,7 +105,7 @@
             </x-admin.field>
             <x-admin.input label="Page address" name="slug" id="slug" :value="$product->slug" maxlength="200" autocomplete="off" help="Use letters, numbers, hyphens, or underscores. Leave it empty to build it from the name." data-product-slug :data-slug-follows-name="! $isEdit && ! session()->hasOldInput()" />
             <x-admin.input label="Colour" name="color" id="color" :value="$product->color" maxlength="120" autocomplete="off" />
-            <x-admin.input label="Finishes" name="finishes_text" id="finishes_text" :value="implode(', ', $product->finishes ?? [])" maxlength="1000" autocomplete="off" help="The one list for this stone. The specification, the cards, the catalogue filters and the sample shop all use it. Separate them with commas, such as Honed, Polished." />
+            <x-admin.input label="Finishes" name="finishes_text" id="finishes_text" :value="implode(', ', $product->finishes ?? [])" maxlength="1000" autocomplete="off" data-own-spec="Finishes" help="The one list for this stone. The specification, the cards, the catalogue filters and the sample shop all use it. Separate them with commas, such as Honed, Polished." />
             <x-admin.input label="Applications" name="applications_text" id="applications_text" :value="implode(', ', $product->applications ?? [])" maxlength="1000" autocomplete="off" help="Separate them with commas, such as Paving, Wall cladding. Each one becomes a filter in the catalogue." />
           </div>
           @if($finishDifference)
@@ -161,7 +162,21 @@
           <h2 class="ap-sr" id="specifications">Specifications</h2>
           <div class="ap-with-preview">
             <div class="ap-form">
-              <p class="ap-help">Each complete row becomes a line in the table on the product page. Empty rows are ignored.</p>
+              <p class="ap-help">All of these are optional. A detail without a value is not shown on the product page.</p>
+              <div class="ap-form-row is-pair">
+                <x-admin.input label="Thickness" name="thickness" id="thickness" :value="$product->thickness" maxlength="255" autocomplete="off" data-own-spec="Thickness" help="With the unit, in mm or cm." />
+                @foreach(\App\Models\Product::TEST_RESULTS as $field => $label)
+                  <x-admin.input :label="$label" :name="$field" :id="$field" :value="$product->{$field}" maxlength="255" autocomplete="off" :data-own-spec="$label" data-test-result help="Copy the result and its unit from the laboratory report." />
+                @endforeach
+                <x-admin.input label="Test standard" name="test_standard" id="test_standard" :value="$product->test_standard" maxlength="255" autocomplete="off" data-own-spec="Test standard" help="Shown beside the results. Copy the number of the standard from the report." />
+                <x-admin.input label="Test date" name="test_date" id="test_date" type="date" :value="$product->test_date?->toDateString()" :max="now()->toDateString()" data-own-spec="Test date" help="The date on the report." />
+              </div>
+              <x-admin.input type="file" :label="$product->data_sheet ? 'Replace the data sheet' : 'Data sheet'" name="data_sheet_file" id="data_sheet_file" accept="application/pdf" help="A PDF, up to 10 MB. Visitors can open it from the product page." />
+              @if($product->data_sheet)
+                <p class="ap-help"><a href="{{ asset($product->data_sheet) }}" target="_blank" rel="noopener">Open the current data sheet</a></p>
+                <x-admin.check label="Remove the current data sheet" name="remove_data_sheet" />
+              @endif
+              <p class="ap-help">Each complete row below becomes a line in the table on the product page. Empty rows are ignored.</p>
               <div class="ap-specs-start">
                 <button class="ap-btn" type="button" data-apply-material @disabled(! $hasMaterialTemplate)>{{ $materialButtonLabel }}</button>
                 <label class="ap-help" for="spec-template">or labels for</label>

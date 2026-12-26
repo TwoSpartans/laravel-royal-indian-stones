@@ -115,6 +115,9 @@
             @endforeach
           </dl>
         @endif
+        @if($product->data_sheet)
+          <p class="product-data-sheet"><a class="text-link" href="{{ asset($product->data_sheet) }}" target="_blank" rel="noopener">Technical data sheet (PDF)<span class="visually-hidden">, opens in a new tab</span></a></p>
+        @endif
       </div>
     </div>
   </section>

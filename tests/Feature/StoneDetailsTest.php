@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -25,6 +26,7 @@ class StoneDetailsTest extends TestCase
     protected function tearDown(): void
     {
         File::delete($this->undoFile());
+        File::deleteDirectory(storage_path('app/public/products/sandstone'));
         parent::tearDown();
     }
 
@@ -76,8 +78,77 @@ class StoneDetailsTest extends TestCase
     {
         return [
             'a second finish list' => [['specs' => [['label' => ' FINISH ', 'value' => 'Polished']]], 'specs.0.label'],
+            'a second density' => [['specs' => [['label' => 'Density', 'value' => '1']]], 'specs.0.label'],
+            'a test in the future' => [['test_date' => '2026-12-27'], 'test_date'],
+            'a data sheet that is not a PDF' => [['data_sheet_file' => UploadedFile::fake()->createWithContent('sheet.html', '<p>Sheet</p>')], 'data_sheet_file'],
             'text that shows an empty finish list' => [['finishes_text' => '', 'application' => 'Finishes like {finishes}.'], 'finishes_text'],
         ];
+    }
+
+    public function test_technical_details_are_shown_only_when_they_have_a_value(): void
+    {
+        $stone = $this->stone('agra-red', ['Honed']);
+        $stone->update(['test_standard' => 'Example standard', 'test_date' => '2026-03-05']);
+
+        $this->get('/agra-red')->assertOk()
+            ->assertDontSee('<dt>Thickness</dt>', false)
+            ->assertDontSee('<dt>Density</dt>', false)
+            ->assertDontSee('<dt>Test standard</dt>', false)
+            ->assertDontSee('<dt>Test date</dt>', false)
+            ->assertDontSee('Technical data sheet');
+
+        $stone->update(['thickness' => '20 and 30 mm', 'water_absorption' => '0']);
+
+        $this->get('/agra-red')->assertOk()
+            ->assertSeeInOrder(['<dt>Thickness</dt>', '<dd>20 and 30 mm</dd>', '<dt>Water absorption</dt>', '<dd>0</dd>', '<dd>Example standard</dd>', '<dd>5 March 2026</dd>'], false)
+            ->assertDontSee('<dt>Density</dt>', false);
+    }
+
+    public function test_an_administrator_adds_replaces_and_removes_a_data_sheet(): void
+    {
+        $stone = $this->stone('agra-red', ['Honed']);
+        $admin = User::factory()->create();
+        $sheet = fn (string $name): UploadedFile => UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n%%EOF");
+
+        $this->actingAs($admin)->put('/admin/products/'.$stone->id, $this->form($stone, ['density' => 'Example density', 'data_sheet_file' => $sheet('Report.pdf')]))->assertSessionHasNoErrors();
+        $first = $this->storedFile($stone->refresh()->data_sheet);
+        $this->assertFileExists($first);
+        $this->get('/agra-red')->assertOk()->assertSee('Example density')->assertSee(asset($stone->data_sheet), false);
+        $this->get('/admin/products/'.$stone->id.'/edit')->assertOk()->assertSee('Remove the current data sheet');
+
+        $this->actingAs($admin)->put('/admin/products/'.$stone->id, $this->form($stone, ['data_sheet_file' => $sheet('Newer.pdf')]))->assertSessionHasNoErrors();
+        $second = $this->storedFile($stone->refresh()->data_sheet);
+        $this->assertFileDoesNotExist($first);
+        $this->assertFileExists($second);
+        $this->assertSame('Example density', $stone->density);
+
+        $this->actingAs($admin)->put('/admin/products/'.$stone->id, $this->form($stone, ['remove_data_sheet' => '1']))->assertSessionHasNoErrors();
+        $this->assertNull($stone->refresh()->data_sheet);
+        $this->assertFileDoesNotExist($second);
+    }
+
+    public function test_deleting_a_stone_removes_its_data_sheet(): void
+    {
+        $stone = $this->stone('agra-red', ['Honed']);
+        $stone->update(['data_sheet' => 'storage/products/sandstone/agra-red/sheet.pdf']);
+        File::ensureDirectoryExists(dirname($this->storedFile($stone->data_sheet)));
+        File::put($this->storedFile($stone->data_sheet), '%PDF-1.4');
+
+        $this->actingAs(User::factory()->create())->delete('/admin/products/'.$stone->id)->assertRedirect();
+
+        $this->assertFileDoesNotExist($this->storedFile('storage/products/sandstone/agra-red/sheet.pdf'));
+    }
+
+    public function test_a_copied_stone_does_not_inherit_the_test_results_of_the_original(): void
+    {
+        $stone = $this->stone('agra-red', ['Honed']);
+        $stone->update(['density' => 'Example density', 'test_standard' => 'Example standard', 'test_date' => '2026-03-05', 'data_sheet' => 'storage/products/sandstone/agra-red/sheet.pdf']);
+
+        $this->actingAs(User::factory()->create())->post('/admin/products/'.$stone->id.'/duplicate')->assertRedirect();
+
+        $copy = Product::query()->where('slug', 'agra-red-copy')->sole();
+        $this->assertSame(['Honed'], $copy->finishes);
+        $this->assertSame([null, null, null, null], [$copy->density, $copy->test_standard, $copy->test_date, $copy->data_sheet]);
     }
 
     public function test_only_texts_that_agree_with_the_finish_list_are_linked_and_the_others_are_reported(): void
@@ -179,6 +250,11 @@ class StoneDetailsTest extends TestCase
             'is_published' => '1',
             ...$changes,
         ];
+    }
+
+    private function storedFile(string $path): string
+    {
+        return storage_path('app/public/'.substr($path, strlen('storage/')));
     }
 
     private function undoFile(): string

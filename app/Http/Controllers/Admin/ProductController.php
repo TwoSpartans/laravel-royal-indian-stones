@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -140,7 +141,7 @@ class ProductController extends Controller
         $product->load(['specs', 'images']);
 
         $copy = DB::transaction(function () use ($product): Product {
-            $copy = $product->replicate();
+            $copy = $product->replicate(['thickness', ...array_keys(Product::TEST_RESULTS), 'test_standard', 'test_date', 'data_sheet']);
             $copy->name = Str::limit($product->name.' copy', 200, '');
             $copy->slug = $this->uniqueCopySlug($product->slug);
             $copy->is_published = false;
@@ -172,7 +173,7 @@ class ProductController extends Controller
 
         return redirect()
             ->route('admin.products.edit', $copy)
-            ->with('status', 'A hidden copy was created. The original stone was not changed.');
+            ->with('status', 'A hidden copy was created, without the thickness and test results. The original stone was not changed.');
     }
 
     /**
@@ -207,6 +208,7 @@ class ProductController extends Controller
         $paths = ProductImage::query()->whereIn('product_id', $products->modelKeys())->pluck('path')
             ->filter(fn ($path): bool => is_string($path) && $path !== '')
             ->unique();
+        $dataSheets = $products->pluck('data_sheet')->filter();
 
         DB::transaction(function () use ($products): void {
             $products->each(fn (Product $product) => $product->delete());
@@ -215,6 +217,7 @@ class ProductController extends Controller
 
         $paths->reject(fn (string $path): bool => ProductImage::query()->where('path', $path)->exists() || Category::query()->where('image', $path)->exists())
             ->each(fn (string $path) => $this->uploads->delete($path));
+        $dataSheets->each(fn (string $path) => $this->uploads->delete($path));
     }
 
     private function formView(Product $product): View
@@ -325,12 +328,21 @@ class ProductController extends Controller
             'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'photo_alts' => ['array'],
             'photo_alts.*' => ['nullable', 'string', 'max:255'],
+            'thickness' => ['nullable', 'string', 'max:255'],
+            ...array_fill_keys(array_keys(Product::TEST_RESULTS), ['nullable', 'string', 'max:255']),
+            'test_standard' => ['nullable', 'string', 'max:255'],
+            'test_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'data_sheet_file' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+            'remove_data_sheet' => ['nullable', 'boolean'],
         ], [
+            'data_sheet_file.mimes' => 'The data sheet must be a PDF file.',
+            'data_sheet_file.max' => 'The data sheet must be 10 MB or smaller.',
             'finishes_text.required' => 'The page text shows this list where it says {finishes}. Add at least one finish.',
         ]);
 
         $category = Category::query()->findOrFail($data['category_id']);
         $filesToDelete = [];
+        $previousDataSheet = $product->data_sheet;
 
         $saved = DB::transaction(function () use ($request, $product, $data, $category, &$filesToDelete): Product {
             $product->fill([
@@ -346,7 +358,14 @@ class ProductController extends Controller
                 'is_published' => $request->boolean('is_published'),
                 'finishes' => $this->listFromText($data['finishes_text'] ?? ''),
                 'applications' => $this->listFromText($data['applications_text'] ?? ''),
+                ...Arr::only($data, ['thickness', ...array_keys(Product::TEST_RESULTS), 'test_standard', 'test_date']),
             ]);
+            $dataSheet = $request->file('data_sheet_file');
+            if ($dataSheet instanceof UploadedFile) {
+                $product->data_sheet = $this->uploads->store($dataSheet, 'products/'.$category->slug.'/'.$product->slug, $product->slug.'-data-sheet-'.Str::lower(Str::random(8)).'.pdf');
+            } elseif ($request->boolean('remove_data_sheet')) {
+                $product->data_sheet = null;
+            }
             $product->save();
 
             $this->syncSpecs($product, $data['specs'] ?? []);
@@ -361,6 +380,9 @@ class ProductController extends Controller
             if (is_file($path)) {
                 unlink($path);
             }
+        }
+        if (is_string($previousDataSheet) && $previousDataSheet !== $saved->data_sheet) {
+            $this->uploads->delete($previousDataSheet);
         }
 
         return $saved;

@@ -12,18 +12,30 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
-#[Fillable(['category_id', 'name', 'slug', 'color', 'finishes', 'applications', 'summary', 'detail', 'application', 'meta_title', 'meta_description', 'is_published'])]
+#[Fillable(['category_id', 'name', 'slug', 'color', 'finishes', 'applications', 'summary', 'detail', 'application', 'meta_title', 'meta_description', 'is_published', 'thickness', 'density', 'water_absorption', 'compressive_strength', 'slip_result', 'test_standard', 'test_date', 'data_sheet'])]
 class Product extends Model
 {
     /**
+     * Results from a laboratory report.
+     *
+     * @var array<string, string>
+     */
+    public const TEST_RESULTS = [
+        'density' => 'Density',
+        'water_absorption' => 'Water absorption',
+        'compressive_strength' => 'Compressive strength',
+        'slip_result' => 'Slip result',
+    ];
+
+    /**
      * Specification labels that have a field of their own, so nobody types the same detail twice.
      */
-    public const OWN_FIELD_LABELS = ['finish', 'finishes'];
+    public const OWN_FIELD_LABELS = ['finish', 'finishes', 'thickness', 'density', 'water absorption', 'compressive strength', 'slip result', 'test standard', 'test date'];
 
     /**
      * Specification labels the stone page leaves out, because the website shows one set of trade terms.
      */
-    private const TRADE_TERM_LABELS = ['packaging', 'lead time', 'minimum order', 'thickness'];
+    private const TRADE_TERM_LABELS = ['packaging', 'lead time', 'minimum order'];
 
     public function category(): BelongsTo
     {
@@ -100,7 +112,7 @@ class Product extends Model
     }
 
     /**
-     * The specification rows of the stone page. The finishes always come from the finish list.
+     * The specification rows of the stone page. The finishes always come from the finish list, and a technical detail without a value is left out.
      *
      * @return list<array{label: string, value: string}>
      */
@@ -124,7 +136,26 @@ class Product extends Model
             ]]);
         }
 
-        return $rows;
+        return [...$rows, ...$this->technicalRows()];
+    }
+
+    /**
+     * The test standard and date only mean something beside a result.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    private function technicalRows(): array
+    {
+        $details = ['Thickness' => $this->thickness];
+        $results = collect(self::TEST_RESULTS)->mapWithKeys(fn (string $label, string $field): array => [$label => $this->{$field}])->filter(filled(...));
+        if ($results->isNotEmpty()) {
+            $details += [...$results->all(), 'Test standard' => $this->test_standard, 'Test date' => $this->test_date?->format('j F Y')];
+        }
+
+        return collect($details)->filter(filled(...))
+            ->map(fn (string $value, string $label): array => ['label' => $label, 'value' => $value])
+            ->values()
+            ->all();
     }
 
     /**
@@ -146,6 +177,7 @@ class Product extends Model
             'finishes' => 'array',
             'applications' => 'array',
             'is_published' => 'boolean',
+            'test_date' => 'date',
         ];
     }
 
